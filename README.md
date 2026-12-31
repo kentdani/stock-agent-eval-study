@@ -5,7 +5,7 @@ A minimal agent that answers inventory questions for a fictional store, and the 
 **Where it stands:** critical cases pass every trial, but the agent is **not ready to release**. It scores 92%, and one case fails every time.
 
 ```mermaid
-flowchart LR
+flowchart TD
     DEF["Define expected<br/>behaviour"] --> DEV["Develop and<br/>run evals"]
     DEV --> G1{{"Gate 1<br/>critical cases<br/>at 100%"}}
     G1 --> QA["QA adds stress<br/>cases"]
