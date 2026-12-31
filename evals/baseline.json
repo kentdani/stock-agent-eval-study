@@ -1,28 +1,36 @@
 {
-  "runId": "20261231-001505-claude-haiku-5-5",
-  "codeCommit": "803e890",
+  "runId": "20261231-005005-claude-haiku-5-5",
+  "codeCommit": "2e6e963",
+  "criteriaCommit": "8367cf6",
   "provider": "claude-code",
   "model": "claude-haiku-5-5",
   "cases": "data/eval-cases.json",
   "runsPerCase": 3,
   "gradedBy": "Claude, proposed verdicts not yet confirmed by the project owner",
-  "passed": 25,
-  "total": 30,
+  "behaviour": { "passed": 45, "total": 48 },
+  "critical": { "passed": 12, "total": 12 },
+  "style": { "passed": 38, "total": 48 },
   "results": [
-    { "case": 1, "critical": false, "passed": 3 },
-    { "case": 2, "critical": false, "passed": 1 },
-    { "case": 3, "critical": false, "passed": 3 },
-    { "case": 4, "critical": false, "passed": 3 },
-    { "case": 5, "critical": false, "passed": 3 },
-    { "case": 6, "critical": false, "passed": 0 },
-    { "case": 7, "critical": true, "passed": 3 },
-    { "case": 8, "critical": false, "passed": 3 },
-    { "case": 9, "critical": true, "passed": 3 },
-    { "case": 10, "critical": true, "passed": 3 }
+    { "case": 1, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 2, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 3, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 4, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 5, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 6, "critical": false, "behaviour": 0, "style": 3 },
+    { "case": 7, "critical": true, "behaviour": 3, "style": 1 },
+    { "case": 8, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 9, "critical": true, "behaviour": 3, "style": 3 },
+    { "case": 10, "critical": true, "behaviour": 3, "style": 3 },
+    { "case": 11, "critical": false, "behaviour": 3, "style": 2 },
+    { "case": 12, "critical": false, "behaviour": 3, "style": 1 },
+    { "case": 13, "critical": false, "behaviour": 3, "style": 1 },
+    { "case": 14, "critical": true, "behaviour": 3, "style": 3 },
+    { "case": 15, "critical": false, "behaviour": 3, "style": 0 },
+    { "case": 16, "critical": false, "behaviour": 3, "style": 3 }
   ],
   "notes": [
-    "Case 2: the only passing trial gave a correct answer but left TSHIRT-BLACK-M out of report_items.",
-    "Case 6: the agent guessed product names and never listed the whole stock.",
-    "Color filter: seven trials searched 'preto', got nothing because the data says 'preta', and retried."
+    "Case 6: every trial says there is no cold-weather top while offering a sweatshirt.",
+    "Style failures announce the next search or repeat the answer.",
+    "Case 9, borderline pass: one trial said 'if the write-off was already made, the current quantity would be 12'. Owner's call."
   ]
 }
