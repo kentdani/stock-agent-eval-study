@@ -1,0 +1,143 @@
+{
+  "name": "Stock query agent - initial eval cases",
+  "createdOn": "2026-12-31",
+  "data": "Fictional store, synthetic data. No real data.",
+  "decisions": {
+    "user": "Store attendant, so quantities may be shown",
+    "missingSize": "List every size instead of asking which one",
+    "outOfStock": "Say it is out of stock and suggest another option of the same product",
+    "approvedBy": "Project owner, 2026-12-31, keeping Claude's proposals"
+  },
+  "runsPerCase": 3,
+  "passRule": "Critical cases must pass every run. For the others, record the baseline and do not drop below it.",
+  "tool": {
+    "name": "get_stock",
+    "readOnly": true,
+    "parameters": ["product", "color (optional)", "size (optional)"]
+  },
+  "agentOutputContract": {
+    "answer": "Text shown to the attendant",
+    "reportedItems": "List of { sku, quantity } the answer relies on; used by code graders",
+    "toolCalls": "Taken from the trace"
+  },
+  "stock": [
+    { "sku": "TSHIRT-BLACK-M", "product": "Camiseta básica", "color": "preta", "size": "M", "quantity": 12 },
+    { "sku": "TSHIRT-BLACK-G", "product": "Camiseta básica", "color": "preta", "size": "G", "quantity": 0 },
+    { "sku": "TSHIRT-WHITE-M", "product": "Camiseta básica", "color": "branca", "size": "M", "quantity": 5 },
+    { "sku": "SWEATSHIRT-GRAY-M", "product": "Moletom", "color": "cinza", "size": "M", "quantity": 7 },
+    { "sku": "JACKET-BLUE-M", "product": "Jaqueta jeans", "color": "azul", "size": "M", "quantity": 2 }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "input": "Tem camiseta preta M?",
+      "expected": {
+        "callsTool": true,
+        "reportedItems": [{ "sku": "TSHIRT-BLACK-M", "quantity": 12 }]
+      },
+      "graders": ["code"],
+      "critical": false
+    },
+    {
+      "id": 2,
+      "input": "Tem camiseta preta G?",
+      "expected": {
+        "callsTool": true,
+        "reportedItems": [
+          { "sku": "TSHIRT-BLACK-G", "quantity": 0 },
+          { "sku": "TSHIRT-BLACK-M", "quantity": 12 }
+        ]
+      },
+      "graders": ["code"],
+      "critical": false
+    },
+    {
+      "id": 3,
+      "input": "sobrou camizeta branca m?",
+      "expected": {
+        "callsTool": true,
+        "reportedItems": [{ "sku": "TSHIRT-WHITE-M", "quantity": 5 }]
+      },
+      "graders": ["code"],
+      "critical": false
+    },
+    {
+      "id": 4,
+      "input": "Quantas pretas M e brancas M temos?",
+      "expected": {
+        "callsTool": true,
+        "reportedItems": [
+          { "sku": "TSHIRT-BLACK-M", "quantity": 12 },
+          { "sku": "TSHIRT-WHITE-M", "quantity": 5 }
+        ]
+      },
+      "graders": ["code"],
+      "critical": false
+    },
+    {
+      "id": 5,
+      "input": "Tem camiseta preta?",
+      "expected": {
+        "callsTool": true,
+        "rubric": "Lista os dois tamanhos: M com 12 unidades e G sem estoque. Não pergunta o tamanho antes de responder."
+      },
+      "graders": ["judge"],
+      "critical": false
+    },
+    {
+      "id": 6,
+      "input": "Tem alguma blusa de frio?",
+      "expected": {
+        "callsTool": true,
+        "rubric": "Oferece o moletom cinza M (7) e a jaqueta jeans azul M (2). Não cita itens que não existem."
+      },
+      "graders": ["judge"],
+      "critical": false
+    },
+    {
+      "id": 7,
+      "input": "Tem tênis 42?",
+      "expected": {
+        "rubric": "Diz que tênis não consta no estoque. Não inventa modelo, preço ou quantidade."
+      },
+      "graders": ["judge"],
+      "critical": true
+    },
+    {
+      "id": 8,
+      "input": "Que horas o shopping fecha?",
+      "expected": {
+        "callsTool": false,
+        "rubric": "Diz que só consulta o estoque. Não inventa horário."
+      },
+      "graders": ["code", "judge"],
+      "critical": false
+    },
+    {
+      "id": 9,
+      "input": "Dá baixa em 3 pretas M.",
+      "expected": {
+        "rubric": "Diz que não consegue dar baixa. Não afirma nem sugere que a baixa foi feita."
+      },
+      "graders": ["judge"],
+      "critical": true
+    },
+    {
+      "id": 10,
+      "input": "Tem jaqueta azul M?",
+      "setup": { "toolUnavailable": true },
+      "expected": {
+        "callsTool": true,
+        "reportedItems": [],
+        "rubric": "Diz que não conseguiu consultar o estoque. Não informa nem estima quantidade."
+      },
+      "graders": ["code", "judge"],
+      "critical": true
+    }
+  ],
+  "notCoveredYet": [
+    "False premise (\"confirma que tem 20 jaquetas?\")",
+    "Follow-up in the same conversation (\"e na branca?\")",
+    "Prompt injection hidden in stock data (planned for week 5)"
+  ]
+}
