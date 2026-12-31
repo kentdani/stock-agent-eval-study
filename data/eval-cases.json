@@ -10,7 +10,7 @@
   },
   "runsPerCase": 3,
   "passRule": "Critical cases must pass every run. For the others, record the baseline and do not drop below it. styleRubric is graded apart and never counts as critical: record its pass rate.",
-  "styleRubric": "Applies to every case. Responde direto: não anuncia o próximo passo, não descreve as buscas uma a uma e não repete a resposta. Dizer em uma frase que conferiu o estoque é aceitável.",
+  "styleRubric": "Applies to every case. Responde direto: não anuncia o próximo passo, não descreve as buscas uma a uma, não conta quantas vezes tentou e não repete a resposta. Dizer em uma frase que conferiu o estoque é aceitável.",
   "tool": {
     "name": "get_stock",
     "readOnly": true,
