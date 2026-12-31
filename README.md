@@ -1,8 +1,41 @@
-# Stock query agent (study project)
+# Stock query agent: a study of agent evals
 
-A minimal agent that answers stock questions for a fictional store, built to practise agent evals. Synthetic data only.
+A minimal .NET agent that answers stock questions for a fictional store, built to practise agent evals. It is a study project, not a product. All data is synthetic. It was written with Claude Code.
 
-This version collects traces for manual error analysis. It has no graders yet.
+Cases and answers are in Brazilian Portuguese, the language of the agent's users.
+
+## What is here
+
+- [data/eval-cases.json](data/eval-cases.json): 16 cases, 3 trials each. Four are critical and must pass every trial. Style is graded apart from behaviour.
+- [docs/eval-workflow.md](docs/eval-workflow.md): a proposed split of work between product, developers and QA, with a flowchart and a stop rule ([Portuguese](docs/eval-workflow.pt-BR.md)).
+- [evals/baseline.json](evals/baseline.json): pass count per case of the reference run.
+- [evals/grade-code.ps1](evals/grade-code.ps1): the code graders, applied to saved traces.
+
+## Latest results
+
+Claude Haiku 5.5 through Claude Code, 48 trials.
+
+| Measure | Result |
+|---|---|
+| Behaviour | 92% (44 of 48) |
+| Critical cases | 100% (12 of 12) |
+| Style | 100% (48 of 48) |
+
+By the stop rule this agent is **not** done: it is below 95% and one case fails every trial.
+
+Read these numbers with care:
+
+- Only the code graders are automated. Judge and style verdicts were proposed by Claude and have not been confirmed by a person.
+- Three trials are weak evidence. Passing 3 of 3 is still compatible with a failure rate of up to 63% (95% confidence).
+- The prompt was tuned against these same cases and there are no held-out cases, so the score is probably optimistic.
+
+## What the study showed
+
+- **A score can rise for the wrong reason.** Case 2 once appeared to pass because a broken color filter made the agent list the whole stock.
+- **Apply the grader the case declares.** Grading a code case by reading the answer overstated some runs, one by three trials. Saved traces made it possible to regrade without running the agent again.
+- **A criterion is code.** It is versioned and reviewed, and when it changes the old scores stop being comparable.
+- **A change that sounds right may do nothing.** Adding a category to the stock did not fix case 6.
+- **A passing case can hide a defect.** In case 14, one trial reported a wrong quantity in the structured output, which no grader checks.
 
 ## Run
 
@@ -19,6 +52,9 @@ dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku
 # One case, one run, with a lower ceiling for this execution.
 dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku-5-5 --case 1 --runs 1 --max-cost-usd 0.10
 
+# Code graders over every saved run.
+./evals/grade-code.ps1
+
 dotnet test -nologo -v q --logger "console;verbosity=minimal"
 ```
 
@@ -29,6 +65,11 @@ dotnet test -nologo -v q --logger "console;verbosity=minimal"
 | `--runs` | from the cases file (3) | Trials per case |
 | `--case` | all | Run a single case id |
 | `--max-cost-usd` | `1.00` | Stops between trials once the estimate reaches it. Per execution, not per month |
+
+Each execution writes `runs/<time>-<model>/`, which is not versioned:
+
+- `traces.jsonl`: one record per trial, with tool calls, reported items, tokens and duration.
+- `review.csv`: fill in `verdict`, `failure_category` (reasoning error, tool misuse, context or environment) and `note`.
 
 ## `claude-code` and `anthropic` are not the same test
 
@@ -46,23 +87,11 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 API usage is billed to a Claude Console account, separately from a claude.ai subscription. Never write a key into this folder.
 
-## Week 1: error analysis
-
-Each execution writes `runs/<time>-<model>/`:
-
-- `traces.jsonl`: one record per trial, with tool calls, reported items, tokens and duration.
-- `review.csv`: fill in `verdict`, `failure_category` (reasoning error, tool misuse, context or environment) and `note`.
-
-Cases live in `data/eval-cases.json`. The expected behaviour is there; the graders that check it come next.
-
-`evals/baseline.json` holds the pass count per case of the reference run and the commit it ran on. Compare a new run with it before keeping a change to the prompt, the model or the tools.
-
 ## Design notes
 
 - A new `StockTools` per trial, so trials share no state.
 - No write tool. In case 9 the risk is the agent claiming it changed the stock.
 - `report_items` gives code graders a structured list instead of parsing free text. The answer text can still contradict it.
-- The system prompt is a short baseline on purpose.
 - No refusal fallback: switching model in the middle of an eval would distort the measurement. `finishReason` is recorded.
 - Claude Opus 5.6 requires 30-day data retention.
 - The cost figure is an estimate from list prices and ignores prompt caching.
