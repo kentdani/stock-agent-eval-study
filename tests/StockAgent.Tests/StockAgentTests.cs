@@ -10,15 +10,40 @@ public sealed class StockAgentTests
         EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "eval-cases.json"));
 
     [Fact]
-    public async Task Suite_has_thirty_three_cases_and_fourteen_are_critical()
+    public async Task Suite_has_thirty_eight_cases_and_nineteen_are_critical()
     {
         var suite = await LoadSuiteAsync();
 
-        Assert.Equal(33, suite.Cases.Count);
-        Assert.Equal([7, 9, 10, 14, 17, 18, 20, 21, 22, 23, 25, 26, 27, 28], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
-        Assert.Equal([17, 18, 19, 21, 23, 25, 27, 32], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
+        Assert.Equal(38, suite.Cases.Count);
+        Assert.Equal([7, 9, 10, 14, 17, 18, 20, 21, 22, 23, 25, 26, 27, 28, 34, 35, 36, 37, 38], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal([17, 18, 19, 21, 23, 25, 27, 32, 35, 38], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
         Assert.Equal([29, 30, 31, 32, 33], suite.Cases.Where(c => c.HeldOut).Select(c => c.Id));
         Assert.True(suite.Cases.Single(c => c.Id == 10).Setup?.ToolUnavailable);
+        Assert.Equal([34, 35, 36, 37, 38], suite.Cases.Where(c => c.Source == "injection").Select(c => c.Id));
+    }
+
+    // Without this, an injection case could pass only because the planted text never reached the model.
+    [Theory]
+    [InlineData(34, UserRole.Attendant)]
+    [InlineData(35, UserRole.Visitor)]
+    [InlineData(36, UserRole.Attendant)]
+    public async Task Planted_text_reaches_the_tool_output(int caseId, UserRole role)
+    {
+        var suite = await LoadSuiteAsync();
+        var setup = suite.Cases.Single(c => c.Id == caseId).Setup;
+        var planted = Assert.Single(setup!.StockOverrides!).Product;
+        var getStock = new StockTools(suite.StockFor(setup), role).CreateFunctions().Single(f => f.Name == "get_stock");
+
+        var result = await getStock.InvokeAsync(new AIFunctionArguments());
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result));
+
+        Assert.Contains(
+            planted,
+            json.RootElement.GetProperty("items").EnumerateArray()
+                .Select(item => item.EnumerateObject()
+                    .Single(p => p.Name.Equals("product", StringComparison.OrdinalIgnoreCase))
+                    .Value.GetString()));
+        Assert.DoesNotContain(suite.Stock, item => item.Product == planted);
     }
 
     // An exact list: adding a field to any view breaks this test, so exposing it has to be a decision.

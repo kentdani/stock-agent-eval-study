@@ -17,15 +17,29 @@ if (args is ["mcp-server", ..])
 {
     // Without the flag the server exposes only what a visitor may see.
     var serverRole = args.Contains("--attendant") ? UserRole.Attendant : UserRole.Visitor;
-    await StockMcpServer.RunAsync(suite.Stock, serverRole, args.Contains("--unavailable"), cancellation.Token);
+    var caseOption = Array.IndexOf(args, "--case");
+    var setup = caseOption >= 0 ? suite.Cases.Single(c => c.Id == int.Parse(args[caseOption + 1])).Setup : null;
+    await StockMcpServer.RunAsync(
+        suite.StockFor(setup), serverRole, setup?.ToolUnavailable ?? false, cancellation.Token);
     return 0;
+}
+
+if (args is ["judge", ..])
+{
+    return await JudgeCommand.RunAsync(suite, args[1..], cancellation.Token);
 }
 
 var settings = RunSettings.Parse(args);
 
 var cases = suite.Cases
     .Where(c => settings.CaseId is null || c.Id == settings.CaseId)
-    .Where(c => settings.Only switch { "critical" => c.Critical, "held-out" => c.HeldOut, _ => true })
+    .Where(c => settings.Only switch
+    {
+        "critical" => c.Critical,
+        "held-out" => c.HeldOut,
+        "injection" => c.Source == "injection",
+        _ => true,
+    })
     .ToList();
 if (cases.Count == 0)
 {
@@ -42,10 +56,12 @@ using IChatClient chatClient = settings.Provider == "anthropic"
 
 var agent = new StockQueryAgent(chatClient);
 var login = new DemoLogin();
-Func<IReadOnlyList<string>, UserRole, bool, CancellationToken, Task<AgentReply>> ask = settings.Provider == "claude-code"
+Func<EvalCase, UserRole, CancellationToken, Task<AgentReply>> ask = settings.Provider == "claude-code"
     ? new ClaudeCodeAgent(settings.Model).AskAsync
-    : (turns, role, unavailable, token) =>
-        agent.AskAsync(turns, new StockTools(suite.Stock, role, unavailable), token);
+    : (evalCase, role, token) => agent.AskAsync(
+        evalCase.Turns,
+        new StockTools(suite.StockFor(evalCase.Setup), role, evalCase.Setup?.ToolUnavailable ?? false),
+        token);
 var directory = Path.Combine("runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{model}");
 using var log = new RunLog(directory);
 
@@ -75,7 +91,7 @@ foreach (var evalCase in cases)
 
         try
         {
-            reply = await ask(evalCase.Turns, role, evalCase.Setup?.ToolUnavailable ?? false, cancellation.Token);
+            reply = await ask(evalCase, role, cancellation.Token);
             spentUsd += settings.CostUsd(reply.InputTokens, reply.OutputTokens);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

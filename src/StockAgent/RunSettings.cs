@@ -31,9 +31,9 @@ public sealed record RunSettings(
                 "--case" => settings with { CaseId = Positive(args[i], value) },
                 "--only" => settings with
                 {
-                    Only = value is "critical" or "held-out"
+                    Only = value is "critical" or "held-out" or "injection"
                         ? value
-                        : throw new ArgumentException("--only must be 'critical' or 'held-out'."),
+                        : throw new ArgumentException("--only must be 'critical', 'held-out' or 'injection'."),
                 },
                 "--max-cost-usd" => settings with { MaxCostUsd = decimal.Parse(value, CultureInfo.InvariantCulture) },
                 _ => throw new ArgumentException($"Unknown option '{args[i]}'."),

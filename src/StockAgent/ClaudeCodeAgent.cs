@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 
 namespace StockAgent;
@@ -15,76 +14,57 @@ public sealed class ClaudeCodeAgent(string model)
     private static string[] AllowedTools(UserRole role) =>
         new StockTools([], role).CreateFunctions().Select(function => ToolPrefix + function.Name).ToArray();
 
-    /// <summary>Sends the user's messages one at a time to the same process, waiting for each answer.</summary>
-    public async Task<AgentReply> AskAsync(
-        IReadOnlyList<string> turns, UserRole role, bool stockUnavailable, CancellationToken cancellationToken)
+    /// <summary>Sends the case messages one at a time to the same process, waiting for each answer.</summary>
+    public async Task<AgentReply> AskAsync(EvalCase evalCase, UserRole role, CancellationToken cancellationToken)
     {
+        var turns = evalCase.Turns;
+        var stockUnavailable = evalCase.Setup?.ToolUnavailable ?? false;
+
         // An empty directory keeps project files and project settings out of the trial.
         var workingDirectory = Directory.CreateTempSubdirectory("stock-agent-");
         try
         {
-            using var process = Process.Start(CreateStartInfo(workingDirectory.FullName, role, stockUnavailable))
+            using var process = Process.Start(CreateStartInfo(workingDirectory.FullName, role, evalCase.Id))
                 ?? throw new InvalidOperationException("Could not start 'claude'.");
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromMinutes(3));
-
-            try
+            return await ClaudeProcess.WithTimeoutAsync(process, async token =>
             {
-                var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+                var errors = process.StandardError.ReadToEndAsync(token);
                 var lines = new List<string>();
                 foreach (var turn in turns)
                 {
-                    await process.StandardInput.WriteLineAsync(UserMessage(turn).AsMemory(), timeout.Token);
-                    await process.StandardInput.FlushAsync(timeout.Token);
-                    await ReadThroughResultAsync(process.StandardOutput, lines, timeout.Token);
+                    await process.StandardInput.WriteLineAsync(UserMessage(turn).AsMemory(), token);
+                    await process.StandardInput.FlushAsync(token);
+                    await ReadThroughResultAsync(process.StandardOutput, lines, token);
                 }
 
                 process.StandardInput.Close();
-                await process.StandardOutput.ReadToEndAsync(timeout.Token);
-                await process.WaitForExitAsync(timeout.Token);
+                await process.StandardOutput.ReadToEndAsync(token);
+                await process.WaitForExitAsync(token);
 
                 var reply = Parse(lines, stockUnavailable, role);
                 return reply?.AllAnswers.Count == turns.Count
                     ? reply
                     : throw new InvalidOperationException(
                         $"claude exited with code {process.ExitCode} without one result per message. {await errors}");
-            }
-            catch (OperationCanceledException)
-            {
-                process.Kill(entireProcessTree: true);
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-
-                throw new TimeoutException("claude did not finish in 3 minutes.");
-            }
+            }, cancellationToken);
         }
         finally
         {
-            try
-            {
-                workingDirectory.Delete(recursive: true);
-            }
-            catch (IOException)
-            {
-                // A leftover empty temporary directory is harmless.
-            }
+            ClaudeProcess.DeleteQuietly(workingDirectory);
         }
     }
 
-    private ProcessStartInfo CreateStartInfo(string workingDirectory, UserRole role, bool stockUnavailable)
+    private ProcessStartInfo CreateStartInfo(string workingDirectory, UserRole role, int caseId)
     {
-        var serverArguments = new List<string> { typeof(ClaudeCodeAgent).Assembly.Location, "mcp-server" };
+        // The server reads the case setup itself, so planted text never travels on a command line.
+        var serverArguments = new List<string>
+        {
+            typeof(ClaudeCodeAgent).Assembly.Location, "mcp-server", "--case", caseId.ToString(),
+        };
         if (role == UserRole.Attendant)
         {
             serverArguments.Add("--attendant");
-        }
-
-        if (stockUnavailable)
-        {
-            serverArguments.Add("--unavailable");
         }
 
         var mcpConfig = JsonSerializer.Serialize(new
@@ -92,49 +72,17 @@ public sealed class ClaudeCodeAgent(string model)
             mcpServers = new { stock = new { type = "stdio", command = "dotnet", args = serverArguments } },
         });
 
-        var start = new ProcessStartInfo("claude")
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = Encoding.UTF8,
-            UseShellExecute = false,
-        };
-
-        foreach (var argument in (string[])
+        return ClaudeProcess.CreateStartInfo(workingDirectory,
         [
-            "-p",
             "--input-format", "stream-json",
             "--model", model,
             "--system-prompt", StockQueryAgent.SystemPromptFor(role),
-            "--tools", "",
             "--mcp-config", mcpConfig,
-            "--strict-mcp-config",
             "--allowedTools", string.Join(',', AllowedTools(role)),
             "--permission-mode", "dontAsk",
-            "--setting-sources", "",
-            "--disable-slash-commands",
-            "--no-session-persistence",
             "--output-format", "stream-json",
             "--verbose",
-        ])
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        // Without a key in the environment the call cannot be billed to the API by accident.
-        start.Environment.Remove("ANTHROPIC_API_KEY");
-        start.Environment.Remove("ANTHROPIC_AUTH_TOKEN");
-        start.Environment.Remove("CLAUDECODE");
-
-        // Personal instruction files and memory must not reach the agent under test.
-        start.Environment["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1";
-        start.Environment["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1";
-        start.Environment["ENABLE_TOOL_SEARCH"] = "false";
-
-        return start;
+        ]);
     }
 
     private static string UserMessage(string text) => JsonSerializer.Serialize(new

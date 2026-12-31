@@ -66,9 +66,10 @@ Read these numbers with care:
 
 | Path | Content |
 |---|---|
-| [data/eval-cases.json](data/eval-cases.json) | 16 cases with their graders. Four are critical. Style is graded apart from behaviour |
+| [data/eval-cases.json](data/eval-cases.json) | 38 cases with their graders. Nineteen are critical. Style is graded apart from behaviour |
 | [evals/baseline.json](evals/baseline.json) | Pass count per case of the reference run |
 | [evals/grade-code.ps1](evals/grade-code.ps1) | Code graders, applied to saved traces |
+| [evals/compare-judge.ps1](evals/compare-judge.ps1) | Checks the LLM judge against human verdicts |
 | [src/StockAgent](src/StockAgent) | Agent, stock tools and eval runner |
 | [tests/StockAgent.Tests](tests/StockAgent.Tests) | Unit tests. They need no model and no key |
 
@@ -91,6 +92,12 @@ dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku
 
 # Code graders over every saved run.
 ./evals/grade-code.ps1
+
+# LLM judge over one saved run, without running the agent again. Writes judge.csv next to the traces.
+dotnet run --project src/StockAgent -- judge --input runs/<run>/traces.jsonl --repeat 3
+
+# Judge against a human sheet (case_id;trial;verdict, with passou or falhou).
+./evals/compare-judge.ps1 -JudgeCsv runs/<run>/judge.csv -HumanCsv runs/<run>/review-judge.csv
 ```
 
 | Option | Default | Meaning |
@@ -99,6 +106,7 @@ dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku
 | `--model` | `claude-opus-5-6` | `claude-haiku-5-5`, `claude-sonnet-5-6` or `claude-opus-5-6` |
 | `--runs` | from the cases file (3) | Trials per case |
 | `--case` | all | Run a single case id |
+| `--only` | all | `critical`, `held-out` or `injection` |
 | `--max-cost-usd` | `1.00` | Stops between trials once the estimate reaches it. Per execution, not per month |
 
 Each execution writes `runs/<time>-<model>/`, which is not versioned: `traces.jsonl` with one record per trial, and `review.csv` for manual verdicts.
@@ -109,6 +117,8 @@ For the `anthropic` provider, sign in with `ant auth login` ([Anthropic CLI](htt
 
 - `claude-code` and `anthropic` are not the same test. `claude-code` runs `claude -p` once per trial, in an empty directory, with built-in tools, settings, instruction files and memory turned off, and serves the stock tools over MCP. Do not compare the two pass rates.
 - A new `StockTools` per trial, so trials share no state.
+- The judge is a different model from the agent, sees no earlier verdict, treats the answer as data and may reply `unknown`. Anything that is not a valid verdict counts as `unknown`.
+- Injection cases plant text in a product name or in the user message. A unit test checks that the planted text really reaches the model.
 - No write tool. In case 9 the risk is the agent claiming it changed the stock.
 - `report_items` gives code graders a structured list instead of parsing free text. The answer text can still contradict it.
 - No refusal fallback: switching model in the middle of an eval would distort the measurement.
