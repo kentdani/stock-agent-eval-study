@@ -27,6 +27,18 @@ public sealed class StockAgentTests
         Assert.Equal(12, Assert.Single(result.Items).Quantity);
     }
 
+    [Theory]
+    [InlineData("preto", "TSHIRT-BLACK-M")]
+    [InlineData("Branco", "TSHIRT-WHITE-M")]
+    public async Task Stock_color_filter_accepts_the_masculine_form(string color, string expectedSku)
+    {
+        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+
+        var result = tools.GetStock("camiseta", color, "M");
+
+        Assert.Equal(expectedSku, Assert.Single(result.Items).Sku);
+    }
+
     [Fact]
     public async Task Unavailable_stock_returns_an_error_and_no_items()
     {

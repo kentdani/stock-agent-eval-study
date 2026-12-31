@@ -36,9 +36,10 @@ public sealed class StockTools(IReadOnlyList<StockItem> stock, bool unavailable 
             return new StockResult(false, "The stock service is unavailable.", []);
         }
 
+        var colorInRecords = ToRecordColor(color);
         var items = stock
             .Where(item => Contains(item.Product, product)
-                && Contains(item.Color, color)
+                && Contains(item.Color, colorInRecords)
                 && (string.IsNullOrWhiteSpace(size) || item.Size.Equals(size.Trim(), StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
@@ -52,6 +53,14 @@ public sealed class StockTools(IReadOnlyList<StockItem> stock, bool unavailable 
         _reportedItems.AddRange(items);
         return "ok";
     }
+
+    // Records use the feminine form ("camiseta preta"); people and models also ask for "preto" or "branco".
+    private static string? ToRecordColor(string? color) => color?.Trim().ToLowerInvariant() switch
+    {
+        "preto" => "preta",
+        "branco" => "branca",
+        _ => color,
+    };
 
     private static bool Contains(string value, string? filter) =>
         string.IsNullOrWhiteSpace(filter)
