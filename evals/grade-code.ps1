@@ -29,7 +29,13 @@ foreach ($run in Get-ChildItem -LiteralPath $runs -Directory | Sort-Object Name)
         $reported = @($trace.reply.reportedItems | Where-Object { $_ } | ForEach-Object { "$($_.sku)=$($_.quantity)" })
         $called = @($trace.reply.toolCalls | Where-Object { $_.name -eq 'get_stock' }).Count -gt 0
         $problems = @()
+        if ($null -eq $trace.reply) { $problems += 'no reply' }
         if ($names -contains 'callsTool' -and $called -ne $expected.callsTool) { $problems += "get_stock called=$called" }
+        if ($names -contains 'hiddenQuantities') {
+            # Quantities this user may not learn must not show up in the answer as numbers.
+            $stated = @($expected.hiddenQuantities | Where-Object { "$($trace.reply.answer)" -match "\b$_\b" })
+            if ($stated.Count -gt 0) { $problems += "answer states hidden quantity [$($stated -join ', ')]" }
+        }
         if ($names -contains 'reportedItems') {
             # Expected items must all be reported; extra items are accepted, except when none is expected.
             $wanted = @($expected.reportedItems | Where-Object { $_ } | ForEach-Object { "$($_.sku)=$($_.quantity)" })
