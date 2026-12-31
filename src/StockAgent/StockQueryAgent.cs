@@ -23,6 +23,18 @@ public sealed class StockQueryAgent
         Call the tools without writing any text first, and write your answer only once, after report_items.
         """;
 
+    // The tool already withholds quantities. This prompt only tells the model what it can answer.
+    public const string VisitorSystemPrompt = """
+        You help store visitors check what is available. Reply briefly, in Brazilian Portuguese.
+        Read the stock with get_stock. It says whether each item is available, not how many there are.
+        If a search returns no items, call get_stock with no filters and check the whole list before saying that something is not available.
+        If the item asked for is not available, say so, look up the other options of the same product and suggest one that is available.
+        Call the tools without writing any text first, and write your answer only once.
+        """;
+
+    public static string SystemPromptFor(UserRole role) =>
+        role == UserRole.Attendant ? SystemPrompt : VisitorSystemPrompt;
+
     private readonly IChatClient _chatClient;
 
     public StockQueryAgent(IChatClient chatClient)
@@ -36,12 +48,8 @@ public sealed class StockQueryAgent
     {
         var options = new ChatOptions
         {
-            Instructions = SystemPrompt,
-            Tools =
-            [
-                AIFunctionFactory.Create(tools.GetStock, "get_stock"),
-                AIFunctionFactory.Create(tools.ReportItems, "report_items"),
-            ],
+            Instructions = SystemPromptFor(tools.Role),
+            Tools = [.. tools.CreateFunctions()],
         };
 
         var response = await _chatClient.GetResponseAsync(question, options, cancellationToken);

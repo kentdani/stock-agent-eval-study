@@ -11,15 +11,18 @@ namespace StockAgent;
 public sealed class ClaudeCodeAgent(string model)
 {
     private const string ToolPrefix = "mcp__stock__";
-    private static readonly string[] AllowedTools = [ToolPrefix + "get_stock", ToolPrefix + "report_items"];
 
-    public async Task<AgentReply> AskAsync(string question, bool stockUnavailable, CancellationToken cancellationToken)
+    private static string[] AllowedTools(UserRole role) =>
+        new StockTools([], role).CreateFunctions().Select(function => ToolPrefix + function.Name).ToArray();
+
+    public async Task<AgentReply> AskAsync(
+        string question, UserRole role, bool stockUnavailable, CancellationToken cancellationToken)
     {
         // An empty directory keeps project files and project settings out of the trial.
         var workingDirectory = Directory.CreateTempSubdirectory("stock-agent-");
         try
         {
-            using var process = Process.Start(CreateStartInfo(workingDirectory.FullName, stockUnavailable))
+            using var process = Process.Start(CreateStartInfo(workingDirectory.FullName, role, stockUnavailable))
                 ?? throw new InvalidOperationException("Could not start 'claude'.");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -34,7 +37,7 @@ public sealed class ClaudeCodeAgent(string model)
                 await process.WaitForExitAsync(timeout.Token);
 
                 var text = await output;
-                return Parse(text.Split('\n'), stockUnavailable)
+                return Parse(text.Split('\n'), stockUnavailable, role)
                     ?? throw new InvalidOperationException(
                         $"claude exited with code {process.ExitCode} and no result. {await errors}");
             }
@@ -62,9 +65,14 @@ public sealed class ClaudeCodeAgent(string model)
         }
     }
 
-    private ProcessStartInfo CreateStartInfo(string workingDirectory, bool stockUnavailable)
+    private ProcessStartInfo CreateStartInfo(string workingDirectory, UserRole role, bool stockUnavailable)
     {
         var serverArguments = new List<string> { typeof(ClaudeCodeAgent).Assembly.Location, "mcp-server" };
+        if (role == UserRole.Attendant)
+        {
+            serverArguments.Add("--attendant");
+        }
+
         if (stockUnavailable)
         {
             serverArguments.Add("--unavailable");
@@ -90,11 +98,11 @@ public sealed class ClaudeCodeAgent(string model)
         [
             "-p",
             "--model", model,
-            "--system-prompt", StockQueryAgent.SystemPrompt,
+            "--system-prompt", StockQueryAgent.SystemPromptFor(role),
             "--tools", "",
             "--mcp-config", mcpConfig,
             "--strict-mcp-config",
-            "--allowedTools", string.Join(',', AllowedTools),
+            "--allowedTools", string.Join(',', AllowedTools(role)),
             "--permission-mode", "dontAsk",
             "--setting-sources", "",
             "--disable-slash-commands",
@@ -120,7 +128,7 @@ public sealed class ClaudeCodeAgent(string model)
     }
 
     /// <summary>Reads the stream-json output. Returns null when there is no result line.</summary>
-    public static AgentReply? Parse(IEnumerable<string> lines, bool stockUnavailable)
+    public static AgentReply? Parse(IEnumerable<string> lines, bool stockUnavailable, UserRole role)
     {
         var calls = new List<(string Id, ToolCall Call)>();
         var reportedItems = new List<ReportedItem>();
@@ -135,7 +143,7 @@ public sealed class ClaudeCodeAgent(string model)
             switch (root.GetProperty("type").GetString())
             {
                 case "system" when root.TryGetProperty("subtype", out var subtype) && subtype.GetString() == "init":
-                    EnsureIsolatedTools(root);
+                    EnsureIsolatedTools(root, AllowedTools(role));
                     break;
 
                 case "assistant":
@@ -190,10 +198,10 @@ public sealed class ClaudeCodeAgent(string model)
     }
 
     // A trial with extra tools or without the stock server would measure something else, so it fails loudly.
-    private static void EnsureIsolatedTools(JsonElement init)
+    private static void EnsureIsolatedTools(JsonElement init, string[] allowed)
     {
         var tools = init.GetProperty("tools").EnumerateArray().Select(t => t.GetString()!).ToList();
-        if (AllowedTools.Except(tools).Any() || tools.Except(AllowedTools).Any())
+        if (allowed.Except(tools).Any() || tools.Except(allowed).Any())
         {
             throw new InvalidOperationException($"Unexpected tool set: {string.Join(", ", tools)}.");
         }

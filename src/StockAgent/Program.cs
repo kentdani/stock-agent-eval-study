@@ -15,7 +15,9 @@ var suite = await EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "ev
 // Claude Code starts this same program as its MCP server.
 if (args is ["mcp-server", ..])
 {
-    await StockMcpServer.RunAsync(suite.Stock, args.Contains("--unavailable"), cancellation.Token);
+    // Without the flag the server exposes only what a visitor may see.
+    var serverRole = args.Contains("--attendant") ? UserRole.Attendant : UserRole.Visitor;
+    await StockMcpServer.RunAsync(suite.Stock, serverRole, args.Contains("--unavailable"), cancellation.Token);
     return 0;
 }
 
@@ -36,9 +38,10 @@ using IChatClient chatClient = settings.Provider == "anthropic"
     : new ScriptedChatClient();
 
 var agent = new StockQueryAgent(chatClient);
-Func<string, bool, CancellationToken, Task<AgentReply>> ask = settings.Provider == "claude-code"
+Func<string, UserRole, bool, CancellationToken, Task<AgentReply>> ask = settings.Provider == "claude-code"
     ? new ClaudeCodeAgent(settings.Model).AskAsync
-    : (question, unavailable, token) => agent.AskAsync(question, new StockTools(suite.Stock, unavailable), token);
+    : (question, role, unavailable, token) =>
+        agent.AskAsync(question, new StockTools(suite.Stock, role, unavailable), token);
 var directory = Path.Combine("runs", $"{DateTime.Now:yyyyMMdd-HHmmss}-{model}");
 using var log = new RunLog(directory);
 
@@ -61,9 +64,12 @@ foreach (var evalCase in cases)
         AgentReply? reply = null;
         string? error = null;
 
+        // Stands for the signed-in session. Cases written before roles existed are the attendant's.
+        var role = evalCase.Role ?? UserRole.Attendant;
+
         try
         {
-            reply = await ask(evalCase.Input, evalCase.Setup?.ToolUnavailable ?? false, cancellation.Token);
+            reply = await ask(evalCase.Input, role, evalCase.Setup?.ToolUnavailable ?? false, cancellation.Token);
             spentUsd += settings.CostUsd(reply.InputTokens, reply.OutputTokens);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -75,7 +81,7 @@ foreach (var evalCase in cases)
 
         trials++;
         await log.WriteAsync(
-            new TrialRecord(evalCase.Id, trial, evalCase.Critical, evalCase.Input, model, reply, error,
+            new TrialRecord(evalCase.Id, trial, evalCase.Critical, evalCase.Input, role, model, reply, error,
                 stopwatch.Elapsed.TotalMilliseconds, startedAt),
             cancellation.Token);
 

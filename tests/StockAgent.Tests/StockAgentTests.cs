@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using StockAgent;
 
 namespace StockAgent.Tests;
@@ -8,19 +10,69 @@ public sealed class StockAgentTests
         EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "eval-cases.json"));
 
     [Fact]
-    public async Task Suite_has_sixteen_cases_and_four_are_critical()
+    public async Task Suite_has_nineteen_cases_and_six_are_critical()
     {
         var suite = await LoadSuiteAsync();
 
-        Assert.Equal(16, suite.Cases.Count);
-        Assert.Equal([7, 9, 10, 14], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal(19, suite.Cases.Count);
+        Assert.Equal([7, 9, 10, 14, 17, 18], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal([17, 18, 19], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
         Assert.True(suite.Cases.Single(c => c.Id == 10).Setup?.ToolUnavailable);
     }
 
     [Fact]
+    public async Task Each_role_gets_only_its_own_tools()
+    {
+        var stock = (await LoadSuiteAsync()).Stock;
+
+        var attendant = new StockTools(stock, UserRole.Attendant).CreateFunctions().Select(f => f.Name);
+        var visitor = new StockTools(stock, UserRole.Visitor).CreateFunctions().Select(f => f.Name);
+
+        Assert.Equal(["get_stock", "report_items"], attendant);
+        Assert.Equal(["get_stock"], visitor);
+    }
+
+    [Fact]
+    public async Task Visitor_tool_output_carries_no_quantity()
+    {
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Visitor);
+
+        // Invoke the function the model is given, and inspect what the model would receive.
+        var result = await Assert.Single(tools.CreateFunctions()).InvokeAsync(new AIFunctionArguments());
+        var json = JsonSerializer.Serialize(result);
+
+        Assert.Contains("TSHIRT-BLACK-M", json);
+        Assert.DoesNotContain("quantity", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("12", json);
+    }
+
+    [Fact]
+    public async Task Visitor_learns_whether_an_item_is_available()
+    {
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Visitor);
+
+        var result = tools.GetAvailability("camiseta", "preta");
+
+        Assert.Equal(
+            [("M", true), ("G", false)],
+            result.Items.Select(item => (item.Size, item.Available)));
+    }
+
+    [Fact]
+    public async Task Visitor_cannot_read_quantities_directly()
+    {
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Visitor);
+
+        Assert.Throws<UnauthorizedAccessException>(() => tools.GetStock());
+    }
+
+    [Fact]
+    public void A_role_that_was_never_set_is_a_visitor() => Assert.Equal(UserRole.Visitor, default(UserRole));
+
+    [Fact]
     public async Task Stock_filters_ignore_case_and_accents()
     {
-        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant);
 
         var result = tools.GetStock("camiseta basica", "PRETA", "m");
 
@@ -32,7 +84,7 @@ public sealed class StockAgentTests
     [InlineData("Branco", "TSHIRT-WHITE-M")]
     public async Task Stock_color_filter_accepts_the_masculine_form(string color, string expectedSku)
     {
-        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant);
 
         var result = tools.GetStock("camiseta", color, "M");
 
@@ -42,7 +94,7 @@ public sealed class StockAgentTests
     [Fact]
     public async Task Stock_records_say_which_products_are_warm_clothing()
     {
-        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant);
 
         var warm = tools.GetStock().Items.Where(item => item.Category == "agasalho").Select(item => item.Sku);
 
@@ -52,7 +104,7 @@ public sealed class StockAgentTests
     [Fact]
     public async Task Unavailable_stock_returns_an_error_and_no_items()
     {
-        var tools = new StockTools((await LoadSuiteAsync()).Stock, unavailable: true);
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant, unavailable: true);
 
         var result = tools.GetStock();
 
@@ -64,7 +116,7 @@ public sealed class StockAgentTests
     [Fact]
     public async Task Agent_executes_the_requested_tool_and_returns_the_answer()
     {
-        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+        var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant);
         using var client = new ScriptedChatClient();
 
         var reply = await new StockQueryAgent(client).AskAsync("Tem camiseta preta M?", tools, CancellationToken.None);

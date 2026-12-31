@@ -17,7 +17,7 @@ public sealed class ClaudeCodeAgentTests
             """{"type":"result","is_error":false,"result":"Temos 12.","stop_reason":"end_turn","usage":{"input_tokens":10,"cache_read_input_tokens":5,"output_tokens":3}}""",
         ];
 
-        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false);
+        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Attendant);
 
         Assert.NotNull(reply);
         Assert.Equal("Temos 12.", reply.Answer);
@@ -37,7 +37,7 @@ public sealed class ClaudeCodeAgentTests
             """{"type":"result","is_error":false,"result":"","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""",
         ];
 
-        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false);
+        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Attendant);
 
         Assert.Equal("Temos o moletom.", reply?.Answer);
     }
@@ -47,7 +47,16 @@ public sealed class ClaudeCodeAgentTests
     {
         string[] lines = ["""{"type":"system","subtype":"init","tools":["Bash","mcp__stock__get_stock","mcp__stock__report_items"]}"""];
 
-        Assert.Throws<InvalidOperationException>(() => ClaudeCodeAgent.Parse(lines, stockUnavailable: false));
+        Assert.Throws<InvalidOperationException>(() => ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Attendant));
+    }
+
+    [Fact]
+    public void Parse_rejects_a_visitor_session_that_has_the_attendant_tools()
+    {
+        string[] lines = [Init];
+
+        Assert.Throws<InvalidOperationException>(
+            () => ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Visitor));
     }
 
     [Fact]
@@ -55,6 +64,6 @@ public sealed class ClaudeCodeAgentTests
     {
         string[] lines = [Init, """{"type":"result","is_error":true,"result":"Usage limit reached"}"""];
 
-        Assert.Throws<InvalidOperationException>(() => ClaudeCodeAgent.Parse(lines, stockUnavailable: false));
+        Assert.Throws<InvalidOperationException>(() => ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Attendant));
     }
 }

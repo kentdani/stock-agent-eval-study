@@ -27,6 +27,7 @@ public sealed record EvalCase(
     CaseSetup? Setup,
     JsonElement Expected,
     IReadOnlyList<string> Graders,
-    bool Critical);
+    bool Critical,
+    UserRole? Role = null);
 
 public sealed record CaseSetup(bool ToolUnavailable);

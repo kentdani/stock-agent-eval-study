@@ -8,6 +8,7 @@ public sealed record TrialRecord(
     int Trial,
     bool Critical,
     string Input,
+    UserRole Role,
     string Model,
     AgentReply? Reply,
     string? Error,
