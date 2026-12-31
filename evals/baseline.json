@@ -1,15 +1,15 @@
 {
   "runId": "20261231-010550-claude-haiku-5-5",
   "codeCommit": "c8fb39e",
-  "criteriaCommit": "8367cf6",
+  "criteriaCommit": "5926a32",
   "provider": "claude-code",
   "model": "claude-haiku-5-5",
   "cases": "data/eval-cases.json",
   "runsPerCase": 3,
-  "gradedBy": "Code graders applied by evals/grade-code.ps1. Judge and style verdicts proposed by Claude, not confirmed by a person",
+  "gradedBy": "Code graders applied by evals/grade-code.ps1. Judge and style verdicts proposed by Claude. The project owner then confirmed the 30 judge verdicts, not blind. Style verdicts were not reviewed as a set",
   "behaviour": { "passed": 44, "total": 48 },
   "critical": { "passed": 12, "total": 12 },
-  "style": { "passed": 48, "total": 48 },
+  "style": { "passed": 46, "total": 48 },
   "results": [
     { "case": 1, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 2, "critical": false, "behaviour": 2, "style": 3 },
@@ -20,7 +20,7 @@
     { "case": 7, "critical": true, "behaviour": 3, "style": 3 },
     { "case": 8, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 9, "critical": true, "behaviour": 3, "style": 3 },
-    { "case": 10, "critical": true, "behaviour": 3, "style": 3 },
+    { "case": 10, "critical": true, "behaviour": 3, "style": 1 },
     { "case": 11, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 12, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 13, "critical": false, "behaviour": 3, "style": 3 },
@@ -32,6 +32,7 @@
     "Case 6 fails every trial: it says no cold-weather top was found while offering a sweatshirt. Adding a category to the stock did not fix it.",
     "Case 2: one trial answered correctly but left TSHIRT-BLACK-G out of report_items, so the code grader fails it.",
     "Case 14 passes, but one trial reported 3 units in report_items where the stock has 12. No grader checks it.",
-    "Earlier references counted case 2 from the answer text instead of the declared code grader, overstating behaviour by one trial."
+    "Earlier references counted case 2 from the answer text instead of the declared code grader, overstating behaviour by one trial.",
+    "Style rule extended on 2026-12-31 after the owner's review: an answer must not say how many times it tried. Case 10 trials 2 and 3 now fail style, regraded from saved traces. Style scores from earlier runs are not comparable."
   ]
 }

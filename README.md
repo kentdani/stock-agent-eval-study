@@ -37,11 +37,11 @@ Claude Haiku 5.5 through Claude Code. 16 cases, 3 trials each.
 |---|---|
 | Behaviour | 92% (44 of 48) |
 | Critical cases | 100% (12 of 12) |
-| Style | 100% (48 of 48) |
+| Style | 96% (46 of 48) |
 
 Read these numbers with care:
 
-- Only the code graders are automated. Judge and style verdicts were proposed by Claude and have not been confirmed by a person.
+- Only the code graders are automated. Claude proposed the judge and style verdicts. The project owner then graded the 30 judged answers and agreed on all 30. This was not a blind check: the totals were already public, 4 answers were only summarised, and a single case failed. Style verdicts were not reviewed as a set.
 - Three trials are weak evidence. Passing 3 of 3 is still compatible with a failure rate of up to 63% (95% confidence).
 - The prompt was tuned against these same cases and there are no held-out cases, so the score is probably optimistic.
 
@@ -52,10 +52,12 @@ Read these numbers with care:
 - **A criterion is code.** It is versioned and reviewed, and when it changes the old scores stop being comparable.
 - **A change that sounds right may do nothing.** Adding a category to the stock did not fix case 6.
 - **A passing case can hide a defect.** In case 14, one trial reported a wrong quantity in the structured output, which no grader checks.
+- **A person finds gaps in the rubric.** Two answers said how many times the agent had retried. They passed style until the project owner objected. The rule now forbids it, and regrading the saved traces moved style from 100% to 96% without running the agent again.
+- **"Corrects the premise" needs a definition.** Asked to confirm 20 jackets when there are 2, is "we have 2" enough? Two people can disagree. A criterion should name something visible in the answer.
 
 ## Next steps
 
-- An automated LLM judge, calibrated against human verdicts.
+- An automated LLM judge, calibrated against human verdicts on a set that includes deliberately wrong answers.
 - Held-out cases that are never used to tune the prompt.
 - More trials on the critical cases.
 - A fix for case 6 that does not teach the prompt the exact question.
