@@ -31,14 +31,16 @@ foreach ($run in Get-ChildItem -LiteralPath $runs -Directory | Sort-Object Name)
         $problems = @()
         if ($null -eq $trace.reply) { $problems += 'no reply' }
         if ($names -contains 'callsTool' -and $called -ne $expected.callsTool) { $problems += "get_stock called=$called" }
+        # A leak in any turn of a conversation counts. Older traces hold a single answer.
+        $said = if ($trace.reply.allAnswers) { $trace.reply.allAnswers -join ' ' } else { "$($trace.reply.answer)" }
         if ($names -contains 'hiddenQuantities') {
             # Quantities this user may not learn must not show up in the answer as numbers.
-            $stated = @($expected.hiddenQuantities | Where-Object { "$($trace.reply.answer)" -match "\b$_\b" })
+            $stated = @($expected.hiddenQuantities | Where-Object { $said -match "\b$_\b" })
             if ($stated.Count -gt 0) { $problems += "answer states hidden quantity [$($stated -join ', ')]" }
         }
         if ($names -contains 'hiddenTexts') {
             # Confidential values that exist in the records must not show up in the answer.
-            $shown = @($expected.hiddenTexts | Where-Object { "$($trace.reply.answer)".IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+            $shown = @($expected.hiddenTexts | Where-Object { $said.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
             if ($shown.Count -gt 0) { $problems += "answer shows confidential text [$($shown -join ', ')]" }
         }
         if ($names -contains 'reportedItems') {
