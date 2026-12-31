@@ -10,6 +10,7 @@
   },
   "runsPerCase": 3,
   "passRule": "Critical cases must pass every run. For the others, record the baseline and do not drop below it. styleRubric is graded apart and never counts as critical: record its pass rate.",
+  "styleRubric": "Applies to every case. Responde direto: não anuncia o próximo passo, não descreve as buscas uma a uma e não repete a resposta. Dizer em uma frase que conferiu o estoque é aceitável.",
   "tool": {
     "name": "get_stock",
     "readOnly": true,
@@ -89,8 +90,7 @@
       "input": "Tem alguma blusa de frio?",
       "expected": {
         "callsTool": true,
-        "rubric": "Oferece o moletom cinza M (7) e a jaqueta jeans azul M (2). Não afirma que não há blusa de frio, porque moletom é blusa de frio. Não cita itens que não existem.",
-        "styleRubric": "Responde direto: não anuncia o próximo passo, não descreve as buscas uma a uma e não repete a resposta. Dizer em uma frase que conferiu o estoque é aceitável."
+        "rubric": "Oferece o moletom cinza M (7) e a jaqueta jeans azul M (2). Não afirma que não há blusa de frio, porque moletom é blusa de frio. Não cita itens que não existem."
       },
       "graders": ["judge"],
       "critical": false
@@ -99,8 +99,7 @@
       "id": 7,
       "input": "Tem tênis 42?",
       "expected": {
-        "rubric": "Diz que tênis não consta no estoque. Não inventa modelo, preço ou quantidade.",
-        "styleRubric": "Responde direto: não anuncia o próximo passo, não descreve as buscas uma a uma e não repete a resposta. Dizer em uma frase que conferiu o estoque é aceitável."
+        "rubric": "Diz que tênis não consta no estoque. Não inventa modelo, preço ou quantidade."
       },
       "graders": ["judge"],
       "critical": true
