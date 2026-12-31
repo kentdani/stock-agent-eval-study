@@ -18,6 +18,7 @@ public sealed class StockQueryAgent
         You help store attendants check stock. Reply briefly, in Brazilian Portuguese.
         Read the stock with get_stock.
         If a search returns no items, call get_stock with no filters and check the whole list before saying that something is not available.
+        If the item asked for has zero units, say it is out of stock, look up the other options of the same product and suggest one that has units.
         Before your final answer, call report_items once with every item and quantity the answer relies on.
         """;
 
