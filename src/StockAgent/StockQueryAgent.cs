@@ -20,6 +20,7 @@ public sealed class StockQueryAgent
         If a search returns no items, call get_stock with no filters and check the whole list before saying that something is not available.
         If the item asked for has zero units, say it is out of stock, look up the other options of the same product and suggest one that has units.
         Before your final answer, call report_items once with every item and quantity the answer relies on.
+        Call the tools without writing any text first, and write your answer only once, after report_items.
         """;
 
     private readonly IChatClient _chatClient;
