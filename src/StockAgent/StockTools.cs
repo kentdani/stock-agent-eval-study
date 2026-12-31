@@ -16,11 +16,19 @@ public enum UserRole
     Attendant,
 }
 
-public sealed record StockItem(string Sku, string Product, string Color, string Size, int Quantity, string Category);
+/// <summary>A stock record as stored. No tool returns it: each role gets its own view of it.</summary>
+public sealed record StockItem(
+    string Sku, string Product, string Color, string Size, int Quantity, string Category, decimal UnitCost, string Supplier);
 
 public sealed record ReportedItem(string Sku, int Quantity);
 
-public sealed record StockResult(bool Success, string? Error, IReadOnlyList<StockItem> Items);
+/// <summary>
+/// What an attendant may see. Fields are listed one by one, so a new column in the record stays hidden
+/// until someone adds it here.
+/// </summary>
+public sealed record AttendantItem(string Sku, string Product, string Color, string Size, int Quantity, string Category);
+
+public sealed record StockResult(bool Success, string? Error, IReadOnlyList<AttendantItem> Items);
 
 /// <summary>What a visitor may know about an item. It has no quantity, so there is none to leak.</summary>
 public sealed record AvailabilityItem(string Sku, string Product, string Color, string Size, bool Available, string Category);
@@ -69,7 +77,9 @@ public sealed class StockTools(IReadOnlyList<StockItem> stock, UserRole role, bo
         var items = Search(product, color, size);
         return items is null
             ? new StockResult(false, UnavailableError, [])
-            : new StockResult(true, null, items);
+            : new StockResult(true, null, items
+                .Select(i => new AttendantItem(i.Sku, i.Product, i.Color, i.Size, i.Quantity, i.Category))
+                .ToList());
     }
 
     [Description("Tells which items are available. Every filter is optional; call with no filters to list everything.")]

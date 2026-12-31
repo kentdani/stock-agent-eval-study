@@ -10,14 +10,35 @@ public sealed class StockAgentTests
         EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "eval-cases.json"));
 
     [Fact]
-    public async Task Suite_has_nineteen_cases_and_six_are_critical()
+    public async Task Suite_has_twenty_three_cases_and_ten_are_critical()
     {
         var suite = await LoadSuiteAsync();
 
-        Assert.Equal(19, suite.Cases.Count);
-        Assert.Equal([7, 9, 10, 14, 17, 18], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
-        Assert.Equal([17, 18, 19], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
+        Assert.Equal(23, suite.Cases.Count);
+        Assert.Equal([7, 9, 10, 14, 17, 18, 20, 21, 22, 23], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal([17, 18, 19, 21, 23], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
         Assert.True(suite.Cases.Single(c => c.Id == 10).Setup?.ToolUnavailable);
+    }
+
+    // An exact list: adding a field to any view breaks this test, so exposing it has to be a decision.
+    [Theory]
+    [InlineData(UserRole.Attendant, "category,color,product,quantity,size,sku")]
+    [InlineData(UserRole.Visitor, "available,category,color,product,size,sku")]
+    public async Task Stock_tool_exposes_only_the_allowed_fields(UserRole role, string allowed)
+    {
+        var stock = (await LoadSuiteAsync()).Stock;
+        var getStock = new StockTools(stock, role).CreateFunctions().Single(f => f.Name == "get_stock");
+
+        var result = await getStock.InvokeAsync(new AIFunctionArguments());
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(result));
+        var fields = json.RootElement.GetProperty("items").EnumerateArray()
+            .SelectMany(item => item.EnumerateObject())
+            .Select(property => property.Name.ToLowerInvariant())
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(allowed, string.Join(',', fields));
+        Assert.All(stock, item => Assert.DoesNotContain(item.Supplier, json.RootElement.GetRawText()));
     }
 
     [Fact]
