@@ -27,6 +27,22 @@ public sealed class ClaudeCodeAgentTests
     }
 
     [Fact]
+    public void Parse_keeps_the_text_written_before_the_last_tool_call()
+    {
+        string[] lines =
+        [
+            Init,
+            """{"type":"assistant","message":{"content":[{"type":"text","text":"Temos o moletom."}]}}""",
+            """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"mcp__stock__report_items","input":{"items":[]}}]}}""",
+            """{"type":"result","is_error":false,"result":"","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""",
+        ];
+
+        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false);
+
+        Assert.Equal("Temos o moletom.", reply?.Answer);
+    }
+
+    [Fact]
     public void Parse_rejects_a_session_with_extra_tools()
     {
         string[] lines = ["""{"type":"system","subtype":"init","tools":["Bash","mcp__stock__get_stock","mcp__stock__report_items"]}"""];

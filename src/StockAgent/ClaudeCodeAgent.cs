@@ -125,6 +125,7 @@ public sealed class ClaudeCodeAgent(string model)
         var calls = new List<(string Id, ToolCall Call)>();
         var reportedItems = new List<ReportedItem>();
         var failedIds = new HashSet<string>();
+        var texts = new List<string>();
 
         foreach (var line in lines.Where(l => l.TrimStart().StartsWith('{')))
         {
@@ -142,7 +143,11 @@ public sealed class ClaudeCodeAgent(string model)
                     foreach (var block in Blocks(root))
                     {
                         var type = block.GetProperty("type").GetString();
-                        if (type == "tool_use")
+                        if (type == "text" && root.GetProperty("type").GetString() == "assistant")
+                        {
+                            texts.Add(block.GetProperty("text").GetString()!);
+                        }
+                        else if (type == "tool_use")
                         {
                             var name = block.GetProperty("name").GetString()!.Replace(ToolPrefix, string.Empty);
                             var input = block.GetProperty("input");
@@ -168,8 +173,9 @@ public sealed class ClaudeCodeAgent(string model)
                     }
 
                     var usage = root.GetProperty("usage");
+                    // "result" holds only the last message; the model may answer before calling report_items.
                     return new AgentReply(
-                        answer,
+                        texts.Count > 0 ? string.Join("\n\n", texts) : answer,
                         calls.Select(c => failedIds.Contains(c.Id) ? c.Call with { Succeeded = false } : c.Call).ToList(),
                         reportedItems,
                         root.TryGetProperty("stop_reason", out var stop) ? stop.GetString() : null,
