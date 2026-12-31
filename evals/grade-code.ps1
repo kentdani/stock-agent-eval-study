@@ -8,7 +8,13 @@ foreach ($case in $suite.cases) {
     if ($case.graders -contains 'code') { $cases[[int]$case.id] = $case }
 }
 
-foreach ($run in Get-ChildItem -LiteralPath (Join-Path $Root 'runs') -Directory | Sort-Object Name) {
+$runs = Join-Path $Root 'runs'
+if (-not (Test-Path -LiteralPath $runs)) {
+    'No saved runs yet. Run the agent first: dotnet run --project src/StockAgent'
+    return
+}
+
+foreach ($run in Get-ChildItem -LiteralPath $runs -Directory | Sort-Object Name) {
     $traces = Join-Path $run.FullName 'traces.jsonl'
     if (-not (Test-Path -LiteralPath $traces)) { continue }
     $failures = @()

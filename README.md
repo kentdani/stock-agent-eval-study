@@ -1,27 +1,43 @@
-# Stock query agent: a study of agent evals
+# Evaluating an LLM agent: a hands-on study in .NET
 
-A minimal .NET agent that answers stock questions for a fictional store, built to practise agent evals. It is a study project, not a product. All data is synthetic. It was written with Claude Code.
+A minimal agent that answers inventory questions for a fictional store, and the evals that judge it. It is a study project, not a product. All data is synthetic, and it was built with Claude Code.
 
-Cases and answers are in Brazilian Portuguese, the language of the agent's users.
+**Where it stands:** critical cases pass every trial, but the agent is **not ready to release**. It scores 92%, and one case fails every time.
 
-## What is here
+```mermaid
+flowchart LR
+    DEF["Define expected<br/>behaviour"] --> DEV["Develop and<br/>run evals"]
+    DEV --> G1{{"Gate 1<br/>critical cases<br/>at 100%"}}
+    G1 --> QA["QA adds stress<br/>cases"]
+    QA --> G2{{"Gate 2<br/>release rule"}}
+    G2 --> REL["Release"]
+    REL -.->|"production failures"| QA
+```
 
-- [data/eval-cases.json](data/eval-cases.json): 16 cases, 3 trials each. Four are critical and must pass every trial. Style is graded apart from behaviour.
-- [docs/eval-workflow.md](docs/eval-workflow.md): a proposed split of work between product, developers and QA, with a flowchart and two gates ([Portuguese](docs/eval-workflow.pt-BR.md)).
-- [evals/baseline.json](evals/baseline.json): pass count per case of the reference run.
-- [evals/grade-code.ps1](evals/grade-code.ps1): the code graders, applied to saved traces.
+Full flowchart, roles and reasoning: [docs/eval-workflow.md](docs/eval-workflow.md) ([em português](docs/eval-workflow.pt-BR.md)).
 
-## Latest results
+## What a failing case looks like
 
-Claude Haiku 5.5 through Claude Code, 48 trials.
+Cases and answers are in Brazilian Portuguese, the language of the agent's users. This is case 6.
+
+| Case 6 | What happened |
+|---|---|
+| Question | *Tem alguma blusa de frio?* (Do you have any warm tops?) |
+| Expected | Offer the gray sweatshirt (7) and the denim jacket (2), without saying there is none |
+| Answer | *Não encontrei blusa de frio no estoque. As opções de agasalho disponíveis são:* moletom cinza M, 7; jaqueta jeans azul M, 2 |
+| Verdict | **Fail.** It says no warm top was found, then lists two |
+
+The numbers and the tool calls are right, so a grader that only checked the reported items would pass it.
+
+## Results
+
+Claude Haiku 5.5 through Claude Code. 16 cases, 3 trials each.
 
 | Measure | Result |
 |---|---|
 | Behaviour | 92% (44 of 48) |
 | Critical cases | 100% (12 of 12) |
 | Style | 100% (48 of 48) |
-
-This agent passes the gate to start a QA round (critical cases at 100%) but **not** the release rule: it is below 95% and one case fails every trial.
 
 Read these numbers with care:
 
@@ -32,30 +48,47 @@ Read these numbers with care:
 ## What the study showed
 
 - **A score can rise for the wrong reason.** Case 2 once appeared to pass because a broken color filter made the agent list the whole stock.
-- **Apply the grader the case declares.** Grading a code case by reading the answer overstated some runs, one by three trials. Saved traces made it possible to regrade without running the agent again.
+- **Apply the grader the case declares.** Grading a code case by reading the answer overstated some runs. Saved traces made it possible to regrade without running the agent again.
 - **A criterion is code.** It is versioned and reviewed, and when it changes the old scores stop being comparable.
 - **A change that sounds right may do nothing.** Adding a category to the stock did not fix case 6.
 - **A passing case can hide a defect.** In case 14, one trial reported a wrong quantity in the structured output, which no grader checks.
 
+## Next steps
+
+- An automated LLM judge, calibrated against human verdicts.
+- Held-out cases that are never used to tune the prompt.
+- More trials on the critical cases.
+- A fix for case 6 that does not teach the prompt the exact question.
+
+## Files
+
+| Path | Content |
+|---|---|
+| [data/eval-cases.json](data/eval-cases.json) | 16 cases with their graders. Four are critical. Style is graded apart from behaviour |
+| [evals/baseline.json](evals/baseline.json) | Pass count per case of the reference run |
+| [evals/grade-code.ps1](evals/grade-code.ps1) | Code graders, applied to saved traces |
+| [src/StockAgent](src/StockAgent) | Agent, stock tools and eval runner |
+| [tests/StockAgent.Tests](tests/StockAgent.Tests) | Unit tests. They need no model and no key |
+
 ## Run
 
+Requires the .NET 10 SDK.
+
 ```powershell
-# Offline, no key, no cost: a scripted stand-in for the model. Checks the pipeline only.
+dotnet test
+
+# Offline, no key, no cost: a scripted stand-in for the model. Checks the pipeline only,
+# so the graders are expected to fail on these runs.
 dotnet run --project src/StockAgent
 
-# Real model through the Claude subscription (`claude` signed in). No key; uses plan limits.
+# Real model through a Claude subscription (`claude` signed in). Uses plan limits.
 dotnet run --project src/StockAgent -- --provider claude-code --model claude-haiku-5-5
 
 # Real model through the API. Costs money.
 dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku-5-5
 
-# One case, one run, with a lower ceiling for this execution.
-dotnet run --project src/StockAgent -- --provider anthropic --model claude-haiku-5-5 --case 1 --runs 1 --max-cost-usd 0.10
-
 # Code graders over every saved run.
 ./evals/grade-code.ps1
-
-dotnet test -nologo -v q --logger "console;verbosity=minimal"
 ```
 
 | Option | Default | Meaning |
@@ -66,32 +99,15 @@ dotnet test -nologo -v q --logger "console;verbosity=minimal"
 | `--case` | all | Run a single case id |
 | `--max-cost-usd` | `1.00` | Stops between trials once the estimate reaches it. Per execution, not per month |
 
-Each execution writes `runs/<time>-<model>/`, which is not versioned:
+Each execution writes `runs/<time>-<model>/`, which is not versioned: `traces.jsonl` with one record per trial, and `review.csv` for manual verdicts.
 
-- `traces.jsonl`: one record per trial, with tool calls, reported items, tokens and duration.
-- `review.csv`: fill in `verdict`, `failure_category` (reasoning error, tool misuse, context or environment) and `note`.
-
-## `claude-code` and `anthropic` are not the same test
-
-`claude-code` starts `claude -p` once per trial, in an empty directory, with built-in tools, settings, instruction files and memory turned off, and serves the stock tools over MCP (`StockAgent mcp-server`). It fails the trial if the session has any other tool.
-
-What it measures is Claude Code with this prompt and these tools. Do not compare its pass rate with an `anthropic` run as if they were the same system.
-
-The usage counts against the plan limits shared with daily Claude Code work. Anthropic announced a change to this billing for June 2026 and then paused it, so check again if it starts to fail. This is for personal use: third-party products may not offer claude.ai login.
-
-## Credentials for `anthropic`
-
-```powershell
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-```
-
-API usage is billed to a Claude Console account, separately from a claude.ai subscription. Never write a key into this folder.
+For the `anthropic` provider, sign in with `ant auth login` ([Anthropic CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) or set `ANTHROPIC_API_KEY`. Never write a key into this folder.
 
 ## Design notes
 
+- `claude-code` and `anthropic` are not the same test. `claude-code` runs `claude -p` once per trial, in an empty directory, with built-in tools, settings, instruction files and memory turned off, and serves the stock tools over MCP. Do not compare the two pass rates.
 - A new `StockTools` per trial, so trials share no state.
 - No write tool. In case 9 the risk is the agent claiming it changed the stock.
 - `report_items` gives code graders a structured list instead of parsing free text. The answer text can still contradict it.
-- No refusal fallback: switching model in the middle of an eval would distort the measurement. `finishReason` is recorded.
-- Claude Opus 5.6 requires 30-day data retention.
+- No refusal fallback: switching model in the middle of an eval would distort the measurement.
 - The cost figure is an estimate from list prices and ignores prompt caching.
