@@ -2,7 +2,8 @@ using System.Globalization;
 
 namespace StockAgent;
 
-public sealed record RunSettings(string Provider, string Model, int? Runs, int? CaseId, decimal MaxCostUsd)
+public sealed record RunSettings(
+    string Provider, string Model, int? Runs, int? CaseId, decimal MaxCostUsd, string? Only = null)
 {
     // USD per million tokens (input, output), read from the Anthropic pricing page on 2026-12-31.
     private static readonly Dictionary<string, (decimal Input, decimal Output)> Prices = new()
@@ -28,6 +29,12 @@ public sealed record RunSettings(string Provider, string Model, int? Runs, int? 
                 "--model" => settings with { Model = value },
                 "--runs" => settings with { Runs = Positive(args[i], value) },
                 "--case" => settings with { CaseId = Positive(args[i], value) },
+                "--only" => settings with
+                {
+                    Only = value is "critical" or "held-out"
+                        ? value
+                        : throw new ArgumentException("--only must be 'critical' or 'held-out'."),
+                },
                 "--max-cost-usd" => settings with { MaxCostUsd = decimal.Parse(value, CultureInfo.InvariantCulture) },
                 _ => throw new ArgumentException($"Unknown option '{args[i]}'."),
             };

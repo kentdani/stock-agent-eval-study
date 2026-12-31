@@ -8,7 +8,12 @@ public sealed record AgentReply(
     IReadOnlyList<ReportedItem> ReportedItems,
     string? FinishReason,
     long InputTokens,
-    long OutputTokens);
+    long OutputTokens,
+    IReadOnlyList<string>? EarlierAnswers = null)
+{
+    /// <summary>Every answer of the conversation. The last one is <see cref="Answer"/>.</summary>
+    public IReadOnlyList<string> AllAnswers => [.. EarlierAnswers ?? [], Answer];
+}
 
 public sealed class StockQueryAgent
 {
@@ -48,7 +53,9 @@ public sealed class StockQueryAgent
             .Build();
     }
 
-    public async Task<AgentReply> AskAsync(string question, StockTools tools, CancellationToken cancellationToken)
+    /// <summary>Sends the user's messages one at a time, keeping the conversation between them.</summary>
+    public async Task<AgentReply> AskAsync(
+        IReadOnlyList<string> turns, StockTools tools, CancellationToken cancellationToken)
     {
         var options = new ChatOptions
         {
@@ -56,14 +63,31 @@ public sealed class StockQueryAgent
             Tools = [.. tools.CreateFunctions()],
         };
 
-        var response = await _chatClient.GetResponseAsync(question, options, cancellationToken);
+        var messages = new List<ChatMessage>();
+        var answers = new List<string>();
+        string? finishReason = null;
+        long inputTokens = 0;
+        long outputTokens = 0;
+
+        foreach (var turn in turns)
+        {
+            messages.Add(new ChatMessage(ChatRole.User, turn));
+            var response = await _chatClient.GetResponseAsync(messages, options, cancellationToken);
+            messages.AddRange(response.Messages);
+
+            answers.Add(response.Text);
+            finishReason = response.FinishReason?.Value;
+            inputTokens += response.Usage?.InputTokenCount ?? 0;
+            outputTokens += response.Usage?.OutputTokenCount ?? 0;
+        }
 
         return new AgentReply(
-            response.Text,
+            answers[^1],
             tools.Calls,
             tools.ReportedItems,
-            response.FinishReason?.Value,
-            response.Usage?.InputTokenCount ?? 0,
-            response.Usage?.OutputTokenCount ?? 0);
+            finishReason,
+            inputTokens,
+            outputTokens,
+            answers.Count > 1 ? answers.Take(answers.Count - 1).ToList() : null);
     }
 }

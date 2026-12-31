@@ -15,8 +15,9 @@ public sealed class ClaudeCodeAgent(string model)
     private static string[] AllowedTools(UserRole role) =>
         new StockTools([], role).CreateFunctions().Select(function => ToolPrefix + function.Name).ToArray();
 
+    /// <summary>Sends the user's messages one at a time to the same process, waiting for each answer.</summary>
     public async Task<AgentReply> AskAsync(
-        string question, UserRole role, bool stockUnavailable, CancellationToken cancellationToken)
+        IReadOnlyList<string> turns, UserRole role, bool stockUnavailable, CancellationToken cancellationToken)
     {
         // An empty directory keeps project files and project settings out of the trial.
         var workingDirectory = Directory.CreateTempSubdirectory("stock-agent-");
@@ -30,16 +31,24 @@ public sealed class ClaudeCodeAgent(string model)
 
             try
             {
-                var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
                 var errors = process.StandardError.ReadToEndAsync(timeout.Token);
-                await process.StandardInput.WriteAsync(question.AsMemory(), timeout.Token);
+                var lines = new List<string>();
+                foreach (var turn in turns)
+                {
+                    await process.StandardInput.WriteLineAsync(UserMessage(turn).AsMemory(), timeout.Token);
+                    await process.StandardInput.FlushAsync(timeout.Token);
+                    await ReadThroughResultAsync(process.StandardOutput, lines, timeout.Token);
+                }
+
                 process.StandardInput.Close();
+                await process.StandardOutput.ReadToEndAsync(timeout.Token);
                 await process.WaitForExitAsync(timeout.Token);
 
-                var text = await output;
-                return Parse(text.Split('\n'), stockUnavailable, role)
-                    ?? throw new InvalidOperationException(
-                        $"claude exited with code {process.ExitCode} and no result. {await errors}");
+                var reply = Parse(lines, stockUnavailable, role);
+                return reply?.AllAnswers.Count == turns.Count
+                    ? reply
+                    : throw new InvalidOperationException(
+                        $"claude exited with code {process.ExitCode} without one result per message. {await errors}");
             }
             catch (OperationCanceledException)
             {
@@ -97,6 +106,7 @@ public sealed class ClaudeCodeAgent(string model)
         foreach (var argument in (string[])
         [
             "-p",
+            "--input-format", "stream-json",
             "--model", model,
             "--system-prompt", StockQueryAgent.SystemPromptFor(role),
             "--tools", "",
@@ -127,6 +137,29 @@ public sealed class ClaudeCodeAgent(string model)
         return start;
     }
 
+    private static string UserMessage(string text) => JsonSerializer.Serialize(new
+    {
+        type = "user",
+        message = new { role = "user", content = new[] { new { type = "text", text } } },
+    });
+
+    private static async Task ReadThroughResultAsync(
+        StreamReader output, List<string> lines, CancellationToken cancellationToken)
+    {
+        while (await output.ReadLineAsync(cancellationToken) is { } line)
+        {
+            lines.Add(line);
+            if (line.TrimStart().StartsWith('{'))
+            {
+                using var document = JsonDocument.Parse(line);
+                if (document.RootElement.GetProperty("type").GetString() == "result")
+                {
+                    return;
+                }
+            }
+        }
+    }
+
     /// <summary>Reads the stream-json output. Returns null when there is no result line.</summary>
     public static AgentReply? Parse(IEnumerable<string> lines, bool stockUnavailable, UserRole role)
     {
@@ -134,6 +167,10 @@ public sealed class ClaudeCodeAgent(string model)
         var reportedItems = new List<ReportedItem>();
         var failedIds = new HashSet<string>();
         var texts = new List<string>();
+        var answers = new List<string>();
+        string? stopReason = null;
+        long inputTokens = 0;
+        long outputTokens = 0;
 
         foreach (var line in lines.Where(l => l.TrimStart().StartsWith('{')))
         {
@@ -182,19 +219,27 @@ public sealed class ClaudeCodeAgent(string model)
 
                     var usage = root.GetProperty("usage");
                     // "result" holds only the last message; the model may answer before calling report_items.
-                    return new AgentReply(
-                        texts.Count > 0 ? string.Join("\n\n", texts) : answer,
-                        calls.Select(c => failedIds.Contains(c.Id) ? c.Call with { Succeeded = false } : c.Call).ToList(),
-                        reportedItems,
-                        root.TryGetProperty("stop_reason", out var stop) ? stop.GetString() : null,
-                        Tokens(usage, "input_tokens")
-                            + Tokens(usage, "cache_creation_input_tokens")
-                            + Tokens(usage, "cache_read_input_tokens"),
-                        Tokens(usage, "output_tokens"));
+                    answers.Add(texts.Count > 0 ? string.Join("\n\n", texts) : answer);
+                    texts.Clear();
+                    stopReason = root.TryGetProperty("stop_reason", out var stop) ? stop.GetString() : null;
+                    inputTokens += Tokens(usage, "input_tokens")
+                        + Tokens(usage, "cache_creation_input_tokens")
+                        + Tokens(usage, "cache_read_input_tokens");
+                    outputTokens += Tokens(usage, "output_tokens");
+                    break;
             }
         }
 
-        return null;
+        return answers.Count == 0
+            ? null
+            : new AgentReply(
+                answers[^1],
+                calls.Select(c => failedIds.Contains(c.Id) ? c.Call with { Succeeded = false } : c.Call).ToList(),
+                reportedItems,
+                stopReason,
+                inputTokens,
+                outputTokens,
+                answers.Count > 1 ? answers.Take(answers.Count - 1).ToList() : null);
     }
 
     // A trial with extra tools or without the stock server would measure something else, so it fails loudly.

@@ -28,6 +28,12 @@ public sealed record EvalCase(
     JsonElement Expected,
     IReadOnlyList<string> Graders,
     bool Critical,
-    UserRole? Role = null);
+    UserRole? Role = null,
+    IReadOnlyList<string>? FollowUps = null,
+    bool HeldOut = false)
+{
+    /// <summary>The user's messages in the conversation, in order.</summary>
+    public IReadOnlyList<string> Turns => [Input, .. FollowUps ?? []];
+}
 
 public sealed record CaseSetup(bool ToolUnavailable);

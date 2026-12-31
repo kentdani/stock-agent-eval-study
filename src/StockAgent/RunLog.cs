@@ -44,7 +44,7 @@ public sealed class RunLog : IDisposable
             record.Critical,
             Cell(record.Input),
             Cell(string.Join(" | ", reply?.ToolCalls.Select(c => $"{c.Name}({c.Arguments})") ?? [])),
-            Cell(reply?.Answer),
+            Cell(string.Join(" || ", reply?.AllAnswers ?? [])),
             Cell(string.Join(" | ", reply?.ReportedItems.Select(i => $"{i.Sku}={i.Quantity}") ?? [])),
             Cell(record.Error),
             string.Empty,

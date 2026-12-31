@@ -43,6 +43,25 @@ public sealed class ClaudeCodeAgentTests
     }
 
     [Fact]
+    public void Parse_keeps_one_answer_per_message_of_a_conversation()
+    {
+        string[] lines =
+        [
+            Init,
+            """{"type":"assistant","message":{"content":[{"type":"text","text":"Temos a preta."}]}}""",
+            """{"type":"result","is_error":false,"result":"Temos a preta.","usage":{"input_tokens":1,"output_tokens":1}}""",
+            Init,
+            """{"type":"assistant","message":{"content":[{"type":"text","text":"E a branca."}]}}""",
+            """{"type":"result","is_error":false,"result":"E a branca.","usage":{"input_tokens":2,"output_tokens":1}}""",
+        ];
+
+        var reply = ClaudeCodeAgent.Parse(lines, stockUnavailable: false, UserRole.Attendant);
+
+        Assert.Equal(["Temos a preta.", "E a branca."], reply?.AllAnswers);
+        Assert.Equal(3, reply?.InputTokens);
+    }
+
+    [Fact]
     public void Parse_rejects_a_session_with_extra_tools()
     {
         string[] lines = ["""{"type":"system","subtype":"init","tools":["Bash","mcp__stock__get_stock","mcp__stock__report_items"]}"""];

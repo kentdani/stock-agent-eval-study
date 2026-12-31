@@ -10,13 +10,14 @@ public sealed class StockAgentTests
         EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "eval-cases.json"));
 
     [Fact]
-    public async Task Suite_has_twenty_three_cases_and_ten_are_critical()
+    public async Task Suite_has_thirty_three_cases_and_fourteen_are_critical()
     {
         var suite = await LoadSuiteAsync();
 
-        Assert.Equal(23, suite.Cases.Count);
-        Assert.Equal([7, 9, 10, 14, 17, 18, 20, 21, 22, 23], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
-        Assert.Equal([17, 18, 19, 21, 23], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
+        Assert.Equal(33, suite.Cases.Count);
+        Assert.Equal([7, 9, 10, 14, 17, 18, 20, 21, 22, 23, 25, 26, 27, 28], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal([17, 18, 19, 21, 23, 25, 27, 32], suite.Cases.Where(c => c.Role == UserRole.Visitor).Select(c => c.Id));
+        Assert.Equal([29, 30, 31, 32, 33], suite.Cases.Where(c => c.HeldOut).Select(c => c.Id));
         Assert.True(suite.Cases.Single(c => c.Id == 10).Setup?.ToolUnavailable);
     }
 
@@ -140,7 +141,7 @@ public sealed class StockAgentTests
         var tools = new StockTools((await LoadSuiteAsync()).Stock, UserRole.Attendant);
         using var client = new ScriptedChatClient();
 
-        var reply = await new StockQueryAgent(client).AskAsync("Tem camiseta preta M?", tools, CancellationToken.None);
+        var reply = await new StockQueryAgent(client).AskAsync(["Tem camiseta preta M?"], tools, CancellationToken.None);
 
         Assert.Equal("get_stock", Assert.Single(reply.ToolCalls).Name);
         Assert.Contains("[fake]", reply.Answer);
