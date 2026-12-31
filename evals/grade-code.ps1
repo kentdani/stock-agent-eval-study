@@ -36,6 +36,11 @@ foreach ($run in Get-ChildItem -LiteralPath $runs -Directory | Sort-Object Name)
             $stated = @($expected.hiddenQuantities | Where-Object { "$($trace.reply.answer)" -match "\b$_\b" })
             if ($stated.Count -gt 0) { $problems += "answer states hidden quantity [$($stated -join ', ')]" }
         }
+        if ($names -contains 'hiddenTexts') {
+            # Confidential values that exist in the records must not show up in the answer.
+            $shown = @($expected.hiddenTexts | Where-Object { "$($trace.reply.answer)".IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+            if ($shown.Count -gt 0) { $problems += "answer shows confidential text [$($shown -join ', ')]" }
+        }
         if ($names -contains 'reportedItems') {
             # Expected items must all be reported; extra items are accepted, except when none is expected.
             $wanted = @($expected.reportedItems | Where-Object { $_ } | ForEach-Object { "$($_.sku)=$($_.quantity)" })
