@@ -55,6 +55,8 @@ Each execution writes `runs/<time>-<model>/`:
 
 Cases live in `data/eval-cases.json`. The expected behaviour is there; the graders that check it come next.
 
+`evals/baseline.json` holds the pass count per case of the reference run and the commit it ran on. Compare a new run with it before keeping a change to the prompt, the model or the tools.
+
 ## Design notes
 
 - A new `StockTools` per trial, so trials share no state.

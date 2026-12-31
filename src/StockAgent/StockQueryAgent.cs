@@ -12,12 +12,12 @@ public sealed record AgentReply(
 
 public sealed class StockQueryAgent
 {
-    // Week 1 baseline, deliberately short. The behaviours expected by the eval cases
-    // (list every size, suggest another option, refuse stock changes) are not spelled out:
-    // run it, read the failures, then decide what to add.
+    // Deliberately short: add a rule only after an eval run shows the failure it fixes.
+    // The baseline without the full-list rule is in evals/baseline.json.
     public const string SystemPrompt = """
         You help store attendants check stock. Reply briefly, in Brazilian Portuguese.
         Read the stock with get_stock.
+        If a search returns no items, call get_stock with no filters and check the whole list before saying that something is not available.
         Before your final answer, call report_items once with every item and quantity the answer relies on.
         """;
 
