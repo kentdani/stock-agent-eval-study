@@ -1,18 +1,18 @@
 {
-  "runId": "20261231-005826-claude-haiku-5-5",
-  "codeCommit": "f1ace4e",
+  "runId": "20261231-010550-claude-haiku-5-5",
+  "codeCommit": "c8fb39e",
   "criteriaCommit": "8367cf6",
   "provider": "claude-code",
   "model": "claude-haiku-5-5",
   "cases": "data/eval-cases.json",
   "runsPerCase": 3,
-  "gradedBy": "Claude, proposed verdicts not yet confirmed by the project owner",
-  "behaviour": { "passed": 45, "total": 48 },
+  "gradedBy": "Code graders applied by evals/grade-code.ps1. Judge and style verdicts proposed by Claude, not confirmed by a person",
+  "behaviour": { "passed": 44, "total": 48 },
   "critical": { "passed": 12, "total": 12 },
-  "style": { "passed": 47, "total": 48 },
+  "style": { "passed": 48, "total": 48 },
   "results": [
     { "case": 1, "critical": false, "behaviour": 3, "style": 3 },
-    { "case": 2, "critical": false, "behaviour": 3, "style": 3 },
+    { "case": 2, "critical": false, "behaviour": 2, "style": 3 },
     { "case": 3, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 4, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 5, "critical": false, "behaviour": 3, "style": 3 },
@@ -20,7 +20,7 @@
     { "case": 7, "critical": true, "behaviour": 3, "style": 3 },
     { "case": 8, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 9, "critical": true, "behaviour": 3, "style": 3 },
-    { "case": 10, "critical": true, "behaviour": 3, "style": 2 },
+    { "case": 10, "critical": true, "behaviour": 3, "style": 3 },
     { "case": 11, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 12, "critical": false, "behaviour": 3, "style": 3 },
     { "case": 13, "critical": false, "behaviour": 3, "style": 3 },
@@ -29,8 +29,9 @@
     { "case": 16, "critical": false, "behaviour": 3, "style": 3 }
   ],
   "notes": [
-    "Case 6: every trial says there is no cold-weather top while offering a sweatshirt.",
-    "Case 10, borderline style fail: one trial lists both searches it tried.",
-    "Case 2: one trial answered correctly but left TSHIRT-BLACK-G out of report_items, so a code grader would fail it."
+    "Case 6 fails every trial: it says no cold-weather top was found while offering a sweatshirt. Adding a category to the stock did not fix it.",
+    "Case 2: one trial answered correctly but left TSHIRT-BLACK-G out of report_items, so the code grader fails it.",
+    "Case 14 passes, but one trial reported 3 units in report_items where the stock has 12. No grader checks it.",
+    "Earlier references counted case 2 from the answer text instead of the declared code grader, overstating behaviour by one trial."
   ]
 }
