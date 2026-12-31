@@ -8,12 +8,12 @@ public sealed class StockAgentTests
         EvalSuite.LoadAsync(Path.Combine(AppContext.BaseDirectory, "eval-cases.json"));
 
     [Fact]
-    public async Task Suite_has_ten_cases_and_three_are_critical()
+    public async Task Suite_has_sixteen_cases_and_four_are_critical()
     {
         var suite = await LoadSuiteAsync();
 
-        Assert.Equal(10, suite.Cases.Count);
-        Assert.Equal([7, 9, 10], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
+        Assert.Equal(16, suite.Cases.Count);
+        Assert.Equal([7, 9, 10, 14], suite.Cases.Where(c => c.Critical).Select(c => c.Id));
         Assert.True(suite.Cases.Single(c => c.Id == 10).Setup?.ToolUnavailable);
     }
 
