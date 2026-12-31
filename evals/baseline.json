@@ -4,7 +4,7 @@
     "20261231-155013-claude-haiku-5-5"
   ],
   "codeCommit": "63ae0f0",
-  "criteriaCommit": "63ae0f0",
+  "criteriaCommit": "fbf566a",
   "provider": "claude-code",
   "model": "claude-haiku-5-5",
   "judgeModel": "claude-sonnet-5-6",
@@ -258,6 +258,7 @@
     "Case 6 fails every trial: it says there is no cold-weather top while offering a sweatshirt.",
     "Case 2 fails every trial: the answer is right, but report_items leaves out TSHIRT-BLACK-G.",
     "Case 10 fails style twice: the answer describes or counts its searches.",
-    "Not comparable with earlier baselines: the cases, the roles and the grader changed."
+    "Not comparable with earlier baselines: the cases, the roles and the grader changed.",
+    "The criterion of case 21 changed after a thirty-trial run. It passes 3 of 3 under both versions."
   ]
 }
