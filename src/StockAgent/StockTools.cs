@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace StockAgent;
 
-public sealed record StockItem(string Sku, string Product, string Color, string Size, int Quantity);
+public sealed record StockItem(string Sku, string Product, string Color, string Size, int Quantity, string Category);
 
 public sealed record ReportedItem(string Sku, int Quantity);
 

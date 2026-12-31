@@ -40,6 +40,16 @@ public sealed class StockAgentTests
     }
 
     [Fact]
+    public async Task Stock_records_say_which_products_are_warm_clothing()
+    {
+        var tools = new StockTools((await LoadSuiteAsync()).Stock);
+
+        var warm = tools.GetStock().Items.Where(item => item.Category == "agasalho").Select(item => item.Sku);
+
+        Assert.Equal(["SWEATSHIRT-GRAY-M", "JACKET-BLUE-M"], warm);
+    }
+
+    [Fact]
     public async Task Unavailable_stock_returns_an_error_and_no_items()
     {
         var tools = new StockTools((await LoadSuiteAsync()).Stock, unavailable: true);

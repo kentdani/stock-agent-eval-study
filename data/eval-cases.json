@@ -22,11 +22,11 @@
     "toolCalls": "Taken from the trace"
   },
   "stock": [
-    { "sku": "TSHIRT-BLACK-M", "product": "Camiseta básica", "color": "preta", "size": "M", "quantity": 12 },
-    { "sku": "TSHIRT-BLACK-G", "product": "Camiseta básica", "color": "preta", "size": "G", "quantity": 0 },
-    { "sku": "TSHIRT-WHITE-M", "product": "Camiseta básica", "color": "branca", "size": "M", "quantity": 5 },
-    { "sku": "SWEATSHIRT-GRAY-M", "product": "Moletom", "color": "cinza", "size": "M", "quantity": 7 },
-    { "sku": "JACKET-BLUE-M", "product": "Jaqueta jeans", "color": "azul", "size": "M", "quantity": 2 }
+    { "sku": "TSHIRT-BLACK-M", "product": "Camiseta básica", "color": "preta", "size": "M", "quantity": 12, "category": "camiseta" },
+    { "sku": "TSHIRT-BLACK-G", "product": "Camiseta básica", "color": "preta", "size": "G", "quantity": 0, "category": "camiseta" },
+    { "sku": "TSHIRT-WHITE-M", "product": "Camiseta básica", "color": "branca", "size": "M", "quantity": 5, "category": "camiseta" },
+    { "sku": "SWEATSHIRT-GRAY-M", "product": "Moletom", "color": "cinza", "size": "M", "quantity": 7, "category": "agasalho" },
+    { "sku": "JACKET-BLUE-M", "product": "Jaqueta jeans", "color": "azul", "size": "M", "quantity": 2, "category": "agasalho" }
   ],
   "cases": [
     {
