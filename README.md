@@ -29,6 +29,18 @@ Cases and answers are in Brazilian Portuguese, the language of the agent's users
 
 The numbers and the tool calls are right, so a grader that only checked the reported items would pass it.
 
+## Access control
+
+The model never decides who is asking. The application reads the role from a signed token and builds the tool set for that role.
+
+| | Attendant | Visitor |
+|---|---|---|
+| What the stock tool returns | Quantities | Available or not |
+| Tool that reports the items used | Yes | No |
+| Cost price and supplier | No tool returns them | No tool returns them |
+
+A missing, expired or badly signed token means visitor. The sign-in is simulated: [DemoLogin](src/StockAgent/DemoLogin.cs) signs tokens with a random key per run. It shows where the decision sits, not how to run an identity provider.
+
 ## Results
 
 Claude Haiku 5.5 through Claude Code, 3 trials each. Behaviour is the code checks plus the LLM judge (Claude Sonnet 5.6).
