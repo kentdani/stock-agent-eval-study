@@ -7,7 +7,7 @@ Cases and answers are in Brazilian Portuguese, the language of the agent's users
 ## What is here
 
 - [data/eval-cases.json](data/eval-cases.json): 16 cases, 3 trials each. Four are critical and must pass every trial. Style is graded apart from behaviour.
-- [docs/eval-workflow.md](docs/eval-workflow.md): a proposed split of work between product, developers and QA, with a flowchart and a stop rule ([Portuguese](docs/eval-workflow.pt-BR.md)).
+- [docs/eval-workflow.md](docs/eval-workflow.md): a proposed split of work between product, developers and QA, with a flowchart and two gates ([Portuguese](docs/eval-workflow.pt-BR.md)).
 - [evals/baseline.json](evals/baseline.json): pass count per case of the reference run.
 - [evals/grade-code.ps1](evals/grade-code.ps1): the code graders, applied to saved traces.
 
@@ -21,7 +21,7 @@ Claude Haiku 5.5 through Claude Code, 48 trials.
 | Critical cases | 100% (12 of 12) |
 | Style | 100% (48 of 48) |
 
-By the stop rule this agent is **not** done: it is below 95% and one case fails every trial.
+This agent passes the gate to start a QA round (critical cases at 100%) but **not** the release rule: it is below 95% and one case fails every trial.
 
 Read these numbers with care:
 
