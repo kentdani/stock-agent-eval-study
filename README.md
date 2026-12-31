@@ -111,3 +111,7 @@ For the `anthropic` provider, sign in with `ant auth login` ([Anthropic CLI](htt
 - `report_items` gives code graders a structured list instead of parsing free text. The answer text can still contradict it.
 - No refusal fallback: switching model in the middle of an eval would distort the measurement.
 - The cost figure is an estimate from list prices and ignores prompt caching.
+
+## License
+
+[MIT](LICENSE).
