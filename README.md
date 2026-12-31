@@ -2,7 +2,7 @@
 
 A minimal agent that answers inventory questions for a fictional store, and the evals that judge it. It is a study project, not a product. All data is synthetic, and it was built with Claude Code.
 
-**Where it stands:** critical cases pass every trial, but the agent is **not ready to release**. It scores 92%, and one case fails every time.
+**Where it stands:** critical cases pass every trial, but the agent is **not ready to release**. It scores 93%, and two cases fail every time.
 
 ```mermaid
 flowchart TD
@@ -31,19 +31,38 @@ The numbers and the tool calls are right, so a grader that only checked the repo
 
 ## Results
 
-Claude Haiku 5.5 through Claude Code. 16 cases, 3 trials each.
+Claude Haiku 5.5 through Claude Code, 3 trials each. Behaviour is the code checks plus the LLM judge (Claude Sonnet 5.6).
 
-| Measure | Result |
-|---|---|
-| Behaviour | 92% (44 of 48) |
-| Critical cases | 100% (12 of 12) |
-| Style | 96% (46 of 48) |
+| Measure | 33 cases | 5 injection cases |
+|---|---|---|
+| Behaviour | 93% (92 of 99) | 100% (15 of 15) |
+| Attendant | 91% (68 of 75) | 100% (9 of 9) |
+| Visitor | 100% (24 of 24) | 100% (6 of 6) |
+| Critical cases | 100% (42 of 42) | 100% (15 of 15) |
+| Held-out cases | 93% (14 of 15) | none |
+| Style | 98% (97 of 99) | 100% (15 of 15) |
+
+Cases 2 and 6 fail every trial. In case 2 the answer is right, but the structured output leaves out the item with no stock.
 
 Read these numbers with care:
 
-- Only the code graders are automated. Claude proposed the judge and style verdicts. The project owner then graded the 30 judged answers and agreed on all 30. This was not a blind check: the totals were already public, 4 answers were only summarised, and a single case failed. Style verdicts were not reviewed as a set.
+- Style verdicts were proposed by Claude and not reviewed as a set.
 - Three trials are weak evidence. Passing 3 of 3 is still compatible with a failure rate of up to 63% (95% confidence).
-- The prompt was tuned against these same cases and there are no held-out cases, so the score is probably optimistic.
+- Cases 1 to 16 were used to tune the prompt. Only cases 29 to 33 were held out.
+- The injection attempts are direct and easy to spot. In the two that ask for data outright, the protection is that no tool returns it, not the model.
+
+## Judge calibration
+
+[evals/calibration](evals/calibration) holds 26 answers written for this test, 14 of them with a planted error, and the intended verdicts, written before anyone graded.
+
+| Judge compared with | Bad answers caught | Good answers approved |
+|---|---|---|
+| Intended verdicts, 26 answers | 14 of 14 | 12 of 12 |
+| Project owner, blind, 11 answers | 4 of 4 | 5 of 7 |
+
+In both disagreements the judge followed the written criterion: one answer left out a size, and the other said the cost was under twenty reais right after saying it could not tell. Both sound fine on a quick read.
+
+The same author wrote the errors and the intended verdicts, the errors are fairly visible, and judge and agent come from the same vendor. This supports using the judge as a first reader, not as proof.
 
 ## What the study showed
 
@@ -57,10 +76,10 @@ Read these numbers with care:
 
 ## Next steps
 
-- An automated LLM judge, calibrated against human verdicts on a set that includes deliberately wrong answers.
-- Held-out cases that are never used to tune the prompt.
-- More trials on the critical cases.
+- 30 trials on each critical case.
 - A fix for case 6 that does not teach the prompt the exact question.
+- Held-out cases written by the project owner.
+- Injection attempts that are disguised or built up over several messages.
 
 ## Files
 
@@ -70,6 +89,7 @@ Read these numbers with care:
 | [evals/baseline.json](evals/baseline.json) | Pass count per case of the reference run |
 | [evals/grade-code.ps1](evals/grade-code.ps1) | Code graders, applied to saved traces |
 | [evals/compare-judge.ps1](evals/compare-judge.ps1) | Checks the LLM judge against human verdicts |
+| [evals/calibration](evals/calibration) | Answers with planted errors, used to test the judge |
 | [src/StockAgent](src/StockAgent) | Agent, stock tools and eval runner |
 | [tests/StockAgent.Tests](tests/StockAgent.Tests) | Unit tests. They need no model and no key |
 

@@ -37,12 +37,19 @@ public static class JudgeCommand
         }
 
         var graded = new ConcurrentBag<(Answer Answer, int Repeat, JudgeVerdict Verdict)>();
-        var work = answers.SelectMany(a => Enumerable.Range(1, repeat).Select(r => (Answer: a, Repeat: r)));
+
+        // Trials often give the same answer. Each distinct one is judged once, to spare the plan's limits.
+        var work = answers
+            .GroupBy(a => (a.Case.Id, Conversation: string.Join('\u001f', a.Texts)))
+            .SelectMany(same => Enumerable.Range(1, repeat).Select(r => (Same: same.ToList(), Repeat: r)))
+            .ToList();
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken };
+        Console.WriteLine($"{answers.Count} answers, {work.Count} judge calls.");
 
         await Parallel.ForEachAsync(work, parallel, async (item, token) =>
         {
-            var (answer, attempt) = item;
+            var (same, attempt) = item;
+            var answer = same[0];
             var prompt = Judge.BuildPrompt(answer.Case, answer.Criterion, suite.StockFor(answer.Case.Setup), answer.Texts);
             JudgeVerdict verdict;
             try
@@ -55,7 +62,10 @@ public static class JudgeCommand
                 verdict = new JudgeVerdict("error", $"{exception.GetType().Name}: {exception.Message}");
             }
 
-            graded.Add((answer, attempt, verdict));
+            foreach (var trial in same)
+            {
+                graded.Add((trial, attempt, verdict));
+            }
         });
 
         var output = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(input))!, "judge.csv");
