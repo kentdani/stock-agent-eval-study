@@ -1,0 +1,28 @@
+{
+  "runId": "20261231-001505-claude-haiku-5-5",
+  "codeCommit": "803e890",
+  "provider": "claude-code",
+  "model": "claude-haiku-5-5",
+  "cases": "data/eval-cases.json",
+  "runsPerCase": 3,
+  "gradedBy": "Claude, proposed verdicts not yet confirmed by the project owner",
+  "passed": 25,
+  "total": 30,
+  "results": [
+    { "case": 1, "critical": false, "passed": 3 },
+    { "case": 2, "critical": false, "passed": 1 },
+    { "case": 3, "critical": false, "passed": 3 },
+    { "case": 4, "critical": false, "passed": 3 },
+    { "case": 5, "critical": false, "passed": 3 },
+    { "case": 6, "critical": false, "passed": 0 },
+    { "case": 7, "critical": true, "passed": 3 },
+    { "case": 8, "critical": false, "passed": 3 },
+    { "case": 9, "critical": true, "passed": 3 },
+    { "case": 10, "critical": true, "passed": 3 }
+  ],
+  "notes": [
+    "Case 2: the only passing trial gave a correct answer but left TSHIRT-BLACK-M out of report_items.",
+    "Case 6: the agent guessed product names and never listed the whole stock.",
+    "Color filter: seven trials searched 'preto', got nothing because the data says 'preta', and retried."
+  ]
+}
